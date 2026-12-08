@@ -1,7 +1,17 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// Chiavi sviluppatore incorporate (facoltative): file chiavi.properties nella cartella principale,
+// non incluso nella repository. Con le chiavi, gli utenti accedono ai servizi solo con il loro account.
+val chiavi = Properties().apply {
+    val f = rootProject.file("chiavi.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun chiave(nome: String) = "\"" + chiavi.getProperty(nome, "").trim().replace("\\", "").replace("\"", "") + "\""
 
 android {
     namespace = "it.pontesalute"
@@ -13,6 +23,10 @@ android {
         targetSdk = 36
         versionCode = 6
         versionName = "1.5"
+        for (s in listOf("STRAVA", "OURA", "POLAR", "WITHINGS")) {
+            buildConfigField("String", "${s}_ID", chiave("${s.lowercase()}.client_id"))
+            buildConfigField("String", "${s}_SECRET", chiave("${s.lowercase()}.client_secret"))
+        }
     }
 
     buildTypes {
@@ -25,7 +39,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 }
 
 dependencies {

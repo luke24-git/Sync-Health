@@ -7,6 +7,9 @@ build/
 .idea/
 *.iml
 local.properties
+
+# Chiavi sviluppatore incorporate nell'APK (vedi chiavi.properties.esempio)
+chiavi.properties
 captures/
 .cxx/
 

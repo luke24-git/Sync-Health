@@ -359,6 +359,17 @@ Serve il JDK 17 o successivo (Android Studio lo include) e l'Android SDK: se Gra
 indica la sua cartella nella variabile d'ambiente `ANDROID_HOME`. L'APK compilato è in
 `app\build\outputs\apk\debug\app-debug.apk`.
 
+### Accesso con un tocco (chiavi incorporate)
+
+Per far accedere gli utenti a Strava, Oura, Polar e Withings solo con il loro account, senza chiavi
+da copiare, chi compila l'app crea una volta le app sviluppatore dei servizi e mette le chiavi in
+`chiavi.properties` (copia di `chiavi.properties.esempio`, esclusa dalla repository). Per i
+servizi con le chiavi, nell'app resta solo **Accedi con …**, che apre il login nel browser del
+telefono; per gli altri resta l'inserimento delle proprie chiavi.
+
+Attenzione: le chiavi finiscono dentro l'APK, quindi chi lo scarica può estrarle. Strava,
+finché non approva l'app sviluppatore, accetta un solo atleta: chi l'ha creata.
+
 Nella repository:
 
 - `app`: il codice dell'app, in Kotlin

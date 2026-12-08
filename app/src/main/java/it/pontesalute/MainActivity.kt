@@ -482,6 +482,10 @@ class MainActivity : ComponentActivity() {
                     )
                     OutlinedButton(onClick = { prefs.disconnect(); tick++ }) { Text("Scollega") }
                 }
+                BuiltInKeys.has("STRAVA") -> {
+                    Text("Accedi con il tuo account Strava, nel browser del telefono.", fontSize = 13.sp)
+                    Button(onClick = { openInBrowser(StravaApi(prefs).authorizeUri()) }) { Text("Accedi con Strava") }
+                }
                 else -> {
                     Text(
                         "Serve solo se usi Strava come sorgente o destinazione. Tutto avviene nel browser del " +
@@ -552,6 +556,9 @@ class MainActivity : ComponentActivity() {
             if (auth.connected) {
                 Text("Collegato ✓")
                 OutlinedButton(onClick = { auth.disconnect(); tick++ }) { Text("Scollega") }
+            } else if (BuiltInKeys.has(cloud.name)) {
+                Text("Accedi con il tuo account ${cloud.label}, nel browser del telefono.", fontSize = 13.sp)
+                Button(enabled = !connecting, onClick = { openInBrowser(auth.authorizeUri()) }) { Text("Accedi con ${cloud.label}") }
             } else {
                 val clipboard = LocalClipboardManager.current
                 Text(

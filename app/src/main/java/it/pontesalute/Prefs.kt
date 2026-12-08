@@ -10,11 +10,12 @@ class Prefs(context: Context) {
     private val p = context.applicationContext.getSharedPreferences("sync", Context.MODE_PRIVATE)
 
     // --- Strava ---
+    /** Le chiavi incorporate nell'app, se ci sono, valgono più di quelle inserite a mano. */
     var clientId: String
-        get() = p.getString("client_id", "") ?: ""
+        get() = if (BuiltInKeys.has("STRAVA")) BuiltInKeys.id("STRAVA") else p.getString("client_id", "") ?: ""
         set(v) = p.edit().putString("client_id", v.trim()).apply()
     var clientSecret: String
-        get() = p.getString("client_secret", "") ?: ""
+        get() = if (BuiltInKeys.has("STRAVA")) BuiltInKeys.secret("STRAVA") else p.getString("client_secret", "") ?: ""
         set(v) = p.edit().putString("client_secret", v.trim()).apply()
     var accessToken: String?
         get() = p.getString("access_token", null)

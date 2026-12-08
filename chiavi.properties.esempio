@@ -1,0 +1,15 @@
+# Copia questo file come chiavi.properties (non va nella repository) e compila l'app.
+# Con le chiavi di un servizio, nell'app basta "Accedi con ..." e il proprio account.
+# Lascia vuote le righe dei servizi che non usi: per quelli l'utente inserisce le sue chiavi.
+#
+# Strava: https://www.strava.com/settings/api  (Authorization Callback Domain: localhost)
+# Oura, Polar, Withings: redirect URI https://luke24-git.github.io/Sync-Health/oauth/
+
+strava.client_id=
+strava.client_secret=
+oura.client_id=
+oura.client_secret=
+polar.client_id=
+polar.client_secret=
+withings.client_id=
+withings.client_secret=

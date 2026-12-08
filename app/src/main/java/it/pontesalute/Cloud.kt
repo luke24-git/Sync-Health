@@ -72,11 +72,12 @@ enum class Cloud(
 class CloudAuth(private val prefs: Prefs, val cloud: Cloud) {
     private val k = cloud.name.lowercase()
 
+    /** Le chiavi incorporate nell'app, se ci sono, valgono più di quelle inserite a mano. */
     var clientId: String
-        get() = prefs.str("${k}_client_id").orEmpty()
+        get() = if (BuiltInKeys.has(cloud.name)) BuiltInKeys.id(cloud.name) else prefs.str("${k}_client_id").orEmpty()
         set(v) = prefs.put("${k}_client_id", v.trim())
     var clientSecret: String
-        get() = prefs.str("${k}_client_secret").orEmpty()
+        get() = if (BuiltInKeys.has(cloud.name)) BuiltInKeys.secret(cloud.name) else prefs.str("${k}_client_secret").orEmpty()
         set(v) = prefs.put("${k}_client_secret", v.trim())
     private var access: String?
         get() = prefs.str("${k}_access")
