@@ -203,7 +203,7 @@ object Http {
             c.requestMethod = method
             c.connectTimeout = 20_000
             c.readTimeout = 60_000
-            c.setRequestProperty("User-Agent", "Sync-Health/2.1 (Android)")
+            c.setRequestProperty("User-Agent", "Sync-Health/2.2 (Android)")
             c.setRequestProperty("Accept", accept)
             bearer?.let { c.setRequestProperty("Authorization", "Bearer $it") }
             basic?.let { c.setRequestProperty("Authorization", "Basic " + Base64.encodeToString(it.toByteArray(), Base64.NO_WRAP)) }

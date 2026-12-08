@@ -1092,8 +1092,15 @@ class MainActivity : ComponentActivity() {
                 Triple(AppRef.INTERVALS, "Intervals.icu", "allenamenti in FIT e valori giornalieri: peso, HRV, passi…"),
                 Triple(AppRef.FILES, "File (cartella o Google Drive)", "allenamenti in FIT, TCX, GPX o KML e riepiloghi CSV"),
             )
-            destinations.forEach { (ref, label, note) ->
+            destinations.forEach { (ref, label, base) ->
                 val why = job.whyNot(ref)
+                val note = when {
+                    ref == AppRef.HEALTH_CONNECT && job.source?.kind == Kind.HEALTH_CONNECT ->
+                        "da lì leggono Samsung Health e le altre app collegate; i dati di ${job.sourceLabel} già presenti non vengono doppiati"
+                    ref == AppRef.FILES && job.source?.kind == Kind.FILES ->
+                        "per convertire gli allenamenti in un altro formato; scegli una cartella diversa da quella di partenza"
+                    else -> base
+                }
                 CheckRow(label, ref in job.destinations, enabled = why == null, note = why ?: note) { on ->
                     set(job.copy(destinations = if (on) job.destinations + ref else job.destinations - ref))
                 }

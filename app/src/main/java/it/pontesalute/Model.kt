@@ -399,17 +399,17 @@ data class SyncJob(
     /** Perché [dest] non si può scegliere con questa sorgente (null = si può). */
     fun whyNot(dest: AppRef): String? = when {
         source == null || dest.kind != source.kind -> null
-        dest.kind == Kind.HEALTH_CONNECT ->
-            "$sourceLabel scrive già in Health Connect: Samsung Health e le altre app collegate leggono i suoi dati da lì"
+        // Stesso account: copierebbe i dati su se stessi.
         dest.kind == Kind.STRAVA -> "la sorgente è già Strava"
         dest.kind == Kind.INTERVALS -> "la sorgente è già Intervals.icu"
-        else -> "la sorgente è già una cartella di file"
+        // Un'app di Health Connect verso Health Connect e File verso File (per cambiare formato) si possono scegliere.
+        else -> null
     }
 
     /** Dati che arrivano davvero in [dest]: quelli scelti che la loro sorgente ha e [dest] accetta. */
     fun typesFor(dest: AppRef): Set<DataType> {
         if (source == null) return emptySet()
-        return types.filter { t -> sourceOf(t)?.let { t in Apps.types(it) && it != dest } == true && t in Apps.types(dest) }.toSet()
+        return types.filter { t -> sourceOf(t)?.let { t in Apps.types(it) } == true && t in Apps.types(dest) }.toSet()
     }
 
     /** Toglie le destinazioni non compatibili con la sorgente. */

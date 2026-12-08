@@ -47,9 +47,12 @@ ciascuna.
 - **Zepp** compare tra le destinazioni ma non si può scegliere: Zepp non accetta dati da altre app.
 - **Oura, Polar e Withings** sono solo sorgenti: le loro API permettono di leggere i dati ma non
   di scriverne.
-- **Da un'app di Health Connect a Samsung Health** non serve copiare nulla: i dati sono già in Health
-  Connect e Samsung Health li legge da lì. Basta collegare le due app a Health Connect (vedi sotto).
-  Per lo stesso motivo non si può scegliere Intervals.icu → Intervals.icu né File → File.
+- **Da un'app di Health Connect a Samsung Health** (per esempio Strava (app) → Samsung Health) si
+  può scegliere: i dati dell'app sono già in Health Connect e Samsung Health li legge da lì, quindi
+  Sync-Health aggiunge solo quelli che mancano, senza doppioni. Collega entrambe le app a Health
+  Connect (vedi sotto).
+- **File → File** serve a convertire gli allenamenti in un altro formato, in una cartella diversa.
+- Non si può scegliere Intervals.icu → Intervals.icu: è lo stesso account.
 - **Strava** non è una destinazione automatica: l'app Strava non legge da Health Connect e il
   caricamento automatico richiede le chiavi API, che Strava dà solo agli abbonati. Con l'account
   gratuito si sincronizza verso **File** in formato FIT e si caricano i file dal sito di Strava
