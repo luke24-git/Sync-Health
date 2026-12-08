@@ -66,11 +66,7 @@
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
         <package android:name="com.sec.android.app.shealth" />
-        <!-- App che scrivono in Health Connect, da aprire dalla loro pagina -->
-        <package android:name="com.strava" />
-        <package android:name="com.ouraring.oura" />
-        <package android:name="fi.polar.polarflow" />
-        <package android:name="com.withings.wiscale2" />
+        <package android:name="com.huami.watch.hmwatchmanager" />
         <!-- Le app collegate a Health Connect, per mostrarne il nome -->
         <intent>
             <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
@@ -78,12 +74,6 @@
         <intent>
             <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
             <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
-        </intent>
-        <!-- I browser installati: gli accessi ai servizi si aprono nel browser predefinito -->
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <category android:name="android.intent.category.BROWSABLE" />
-            <data android:scheme="https" />
         </intent>
     </queries>
 
@@ -100,23 +90,6 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-
-            <!-- Ritorno da OAuth Strava: pontesalute://localhost?code=... -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="pontesalute" android:host="localhost" />
-            </intent-filter>
-
-            <!-- Ritorno da OAuth di Oura, Polar e Withings, passando dalla pagina su GitHub Pages:
-                 pontesalute://oauth?code=...&state=... -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="pontesalute" android:host="oauth" />
             </intent-filter>
         </activity>
 
