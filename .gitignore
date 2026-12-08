@@ -1,0 +1,18 @@
+# Gradle e compilazione
+.gradle/
+.kotlin/
+build/
+
+# Android Studio
+.idea/
+*.iml
+local.properties
+captures/
+.cxx/
+
+# APK scaricato dallo script dell'emulatore
+emulatore/*.apk
+
+# File di sistema
+.DS_Store
+Thumbs.db
