@@ -457,8 +457,9 @@ class MainActivity : ComponentActivity() {
         }
         val from = job.fromDay?.let { "dal ${fmtDay(it)}" } ?: "da tutto lo storico"
         val until = job.untilDay?.let { " al ${fmtDay(it)}" } ?: ""
-        val auto = if (job.auto) " · i nuovi in automatico ogni ora" else ""
-        return "Dati: $types · $from$until$auto"
+        val auto = if (job.auto) " · i nuovi in automatico ogni 15 minuti" else ""
+        val filter = if (DataType.WORKOUTS in job.types && job.filter.active) " · allenamenti: ${job.filter.describe()}" else ""
+        return "Dati: $types$filter · $from$until$auto"
     }
 
     private fun folderName(uri: String?) =
@@ -530,11 +531,31 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    if (DataType.WORKOUTS in job.types) {
+                        Heading("Quali allenamenti")
+                        val f = job.filter
+                        CheckRow("Tutti gli sport", f.families.isEmpty()) { on ->
+                            if (on) job = job.copy(filter = f.copy(families = emptySet()))
+                        }
+                        SportFamily.entries.forEach { fam ->
+                            CheckRow(fam.label, fam in f.families) { on ->
+                                job = job.copy(filter = f.copy(families = if (on) f.families + fam else f.families - fam))
+                            }
+                        }
+                        NumberField("Durata minima (minuti)", if (f.minMinutes > 0) f.minMinutes.toString() else "") { txt ->
+                            job = job.copy(filter = job.filter.copy(minMinutes = txt.filter(Char::isDigit).take(4).toIntOrNull() ?: 0))
+                        }
+                        NumberField("Distanza minima (km)", if (f.minKm > 0) WorkoutFilter.fmtKm(f.minKm) else "", decimal = true) { txt ->
+                            val km = txt.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it in 0.0..10_000.0 } ?: 0.0
+                            job = job.copy(filter = job.filter.copy(minKm = km))
+                        }
+                    }
+
                     Heading("4. Quali dati")
                     RadioRow("Solo quelli passati (una volta)", !job.auto) {
                         job = job.copy(auto = false, untilDay = job.untilDay ?: LocalDate.now().toEpochDay())
                     }
-                    RadioRow("Anche i nuovi, in automatico ogni ora", job.auto) {
+                    RadioRow("Anche i nuovi, in automatico ogni 15 minuti", job.auto) {
                         job = job.copy(auto = true, untilDay = null, fromDay = job.fromDay ?: LocalDate.now().toEpochDay())
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -568,6 +589,19 @@ class MainActivity : ComponentActivity() {
             Text("$label: ${folderName(folder) ?: "nessuna"}", fontSize = 13.sp, modifier = Modifier.weight(1f))
             TextButton(onClick = onPick) { Text(if (folder == null) "Scegli" else "Cambia") }
         }
+    }
+
+    /**
+     * Campo numerico che tiene il testo scritto (così "1," non diventa subito "1") e passa ogni modifica a [onChange].
+     */
+    @Composable
+    private fun NumberField(label: String, value: String, decimal: Boolean = false, onChange: (String) -> Unit) {
+        var text by remember { mutableStateOf(value) }
+        OutlinedTextField(
+            text, { text = it; onChange(it) }, label = { Text(label) }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        )
     }
 
     @Composable

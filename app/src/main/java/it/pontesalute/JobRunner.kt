@@ -123,6 +123,16 @@ object JobRunner {
                 } catch (e: Exception) {
                     Loaded.Skip("dati non leggibili (${itemError(e) ?: throw e})")
                 }
+                // Allenamento escluso dai filtri: si ricorda come "vuoto", senza scriverlo nel registro
+                // (cambiando i filtri l'elenco si azzera e viene riesaminato)
+                val excluded = ((loaded as? Loaded.Ok)?.payload as? Payload.Training)?.workout?.let(job.filter::excludes)
+                if (excluded != null) {
+                    empty += item.key
+                    prefs.setEmpty(job.id, empty)
+                    remaining--
+                    prefs.setRemaining(job.id, remaining)
+                    continue
+                }
                 if (loaded != Loaded.Empty) checks++
                 when (loaded) {
                     Loaded.Empty -> {

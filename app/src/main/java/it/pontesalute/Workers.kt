@@ -86,8 +86,10 @@ class AutoSyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         fun update(context: Context) {
             val wm = WorkManager.getInstance(context)
             if (Prefs(context).jobs.any { it.auto }) {
-                val request = PeriodicWorkRequestBuilder<AutoSyncWorker>(1, TimeUnit.HOURS).setConstraints(NETWORK).build()
-                wm.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+                // 15 minuti è il minimo che Android concede al lavoro periodico. UPDATE porta al nuovo
+                // intervallo anche chi aveva la versione che sincronizzava ogni ora.
+                val request = PeriodicWorkRequestBuilder<AutoSyncWorker>(15, TimeUnit.MINUTES).setConstraints(NETWORK).build()
+                wm.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
             } else {
                 wm.cancelUniqueWork(NAME)
             }

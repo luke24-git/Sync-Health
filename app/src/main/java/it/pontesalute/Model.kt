@@ -86,6 +86,69 @@ enum class Sport(val label: String, val strava: String, val hc: Int, val tcx: St
     }
 }
 
+/** Famiglie di sport, per scegliere quali allenamenti sincronizzare. */
+enum class SportFamily(val label: String) {
+    RUNNING("Corsa"), CYCLING("Bici"), WALKING("Camminata ed escursioni"), SWIMMING("Nuoto"),
+    GYM("Palestra e fitness"), WATER("Sport d'acqua"), WINTER("Sport invernali"), OTHER("Altri sport");
+
+    companion object {
+        fun of(s: Sport): SportFamily = when (s) {
+            Sport.RUN, Sport.TRAIL_RUN, Sport.TREADMILL -> RUNNING
+            Sport.RIDE, Sport.MTB, Sport.GRAVEL, Sport.EBIKE, Sport.INDOOR_RIDE -> CYCLING
+            Sport.WALK, Sport.HIKE -> WALKING
+            Sport.SWIM_OPEN, Sport.SWIM_POOL -> SWIMMING
+            Sport.STRENGTH, Sport.CROSSFIT, Sport.HIIT, Sport.YOGA, Sport.PILATES,
+            Sport.ROWING_MACHINE, Sport.ELLIPTICAL, Sport.STAIRS -> GYM
+            Sport.ROWING, Sport.KAYAK, Sport.CANOE, Sport.SUP, Sport.SAIL, Sport.SURF -> WATER
+            Sport.SKI, Sport.NORDIC_SKI, Sport.SNOWBOARD, Sport.SNOWSHOE, Sport.ICE_SKATE -> WINTER
+            else -> OTHER
+        }
+    }
+}
+
+/** Quali allenamenti sincronizzare. Vuoto o zero = nessun limite. */
+data class WorkoutFilter(
+    val families: Set<SportFamily> = emptySet(),
+    val minMinutes: Int = 0,
+    val minKm: Double = 0.0,
+) {
+    val active: Boolean get() = families.isNotEmpty() || minMinutes > 0 || minKm > 0
+
+    /** Perché [w] è escluso (null = va sincronizzato). */
+    fun excludes(w: Workout): String? = when {
+        families.isNotEmpty() && SportFamily.of(w.sport) !in families -> "${w.sport.label.lowercase()} non è tra gli sport scelti"
+        minMinutes > 0 && w.elapsedSec < minMinutes * 60L -> "dura meno di $minMinutes minuti"
+        minKm > 0 && w.distanceM < minKm * 1000 -> "è più corto di ${fmtKm(minKm)} km"
+        else -> null
+    }
+
+    fun describe(): String = listOfNotNull(
+        families.takeIf { it.isNotEmpty() }?.sortedBy { it.ordinal }?.joinToString(", ") { it.label.lowercase() },
+        minMinutes.takeIf { it > 0 }?.let { "da $it minuti" },
+        minKm.takeIf { it > 0 }?.let { "da ${fmtKm(it)} km" },
+    ).joinToString(", ")
+
+    fun toJson(): JSONObject = JSONObject()
+        .put("families", JSONArray(families.map { it.name }))
+        .put("minMinutes", minMinutes)
+        .put("minKm", minKm)
+
+    companion object {
+        fun fmtKm(km: Double) = if (km % 1.0 == 0.0) km.toLong().toString() else km.toString().replace('.', ',')
+
+        fun fromJson(o: JSONObject?): WorkoutFilter {
+            if (o == null) return WorkoutFilter()
+            val a = o.optJSONArray("families")
+            return WorkoutFilter(
+                families = a?.let { (0 until it.length()).mapNotNull { i -> SportFamily.entries.firstOrNull { f -> f.name == a.getString(i) } } }
+                    .orEmpty().toSet(),
+                minMinutes = o.optInt("minMinutes", 0).coerceAtLeast(0),
+                minKm = o.optDouble("minKm", 0.0).takeIf { it.isFinite() && it > 0 } ?: 0.0,
+            )
+        }
+    }
+}
+
 /** Gruppi in cui si mostrano i tipi di dati. */
 enum class Group(val label: String) {
     ACTIVITY("Attività"),
@@ -270,12 +333,14 @@ data class SyncJob(
     val fromDay: Long? = null,
     /** Ultimo giorno (epoch day), null = fino a oggi. */
     val untilDay: Long? = null,
-    /** Ripete la sincronizzazione ogni ora per i dati nuovi. */
+    /** Ripete la sincronizzazione ogni 15 minuti per i dati nuovi. */
     val auto: Boolean = false,
     /** Cartella da cui importare i file (sorgente File). */
     val importFolder: String? = null,
     /** Cartella in cui salvare i file (destinazione File). */
     val exportFolder: String? = null,
+    /** Quali allenamenti copiare. */
+    val filter: WorkoutFilter = WorkoutFilter(),
 ) {
     val sourceLabel: String get() = sourceName.ifBlank { source?.let(Apps::label) ?: "?" }
     val title: String get() = "$sourceLabel → " + destinations.sortedBy { it.kind }.joinToString(", ") { Apps.label(it) }
@@ -325,6 +390,7 @@ data class SyncJob(
         .put("auto", auto)
         .put("importFolder", importFolder)
         .put("exportFolder", exportFolder)
+        .put("filter", filter.toJson())
 
     companion object {
         fun fromJson(o: JSONObject): SyncJob {
@@ -341,6 +407,7 @@ data class SyncJob(
                 auto = o.optBoolean("auto", false),
                 importFolder = o.str("importFolder"),
                 exportFolder = o.str("exportFolder"),
+                filter = WorkoutFilter.fromJson(o.optJSONObject("filter")),
             )
         }
     }
