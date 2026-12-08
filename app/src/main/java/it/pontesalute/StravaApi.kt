@@ -77,7 +77,10 @@ class StravaApi(private val prefs: Prefs) {
     private var overall: Window? = null
     private var read: Window? = null
 
-    fun authorizeUri(): Uri = Uri.parse("https://www.strava.com/oauth/mobile/authorize").buildUpon()
+    /** [inApp]: pagina web normale, per la finestra dell'app (quella "mobile" prova ad aprire l'app Strava). */
+    fun authorizeUri(inApp: Boolean = false): Uri = Uri.parse(
+        if (inApp) "https://www.strava.com/oauth/authorize" else "https://www.strava.com/oauth/mobile/authorize"
+    ).buildUpon()
         .appendQueryParameter("client_id", prefs.clientId)
         .appendQueryParameter("redirect_uri", REDIRECT_URI)
         .appendQueryParameter("response_type", "code")

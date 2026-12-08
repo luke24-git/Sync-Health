@@ -145,16 +145,24 @@ impostate si perdono.
 
 ### 3. Strava (solo se lo usi)
 
-1. Vai su <https://www.strava.com/settings/api> e crea un'app API:
+1. Nell'app premi **Accedi con Strava**: dentro l'app si apre la pagina
+   <https://www.strava.com/settings/api>. Accedi con il tuo account Strava (la password la scrivi
+   tu, nella pagina di Strava: l'app non la vede).
+2. Se non hai ancora un'app API, creala lì:
    - Application Name: quello che vuoi; Category: una qualsiasi; Website: `http://localhost`
    - **Authorization Callback Domain: `localhost`**
    - Se Strava te lo chiede, carica un'icona qualsiasi.
-2. Copia **Client ID** e **Client Secret** nell'app e premi **Collega Strava**.
-3. Nella pagina di autorizzazione di Strava lascia spuntate tutte le caselle:
+3. Se il Client Secret è nascosto, tocca **show**. L'app legge da sola **Client ID** e **Client
+   Secret** dalla pagina: quando li trova, in basso compare **Collega Strava**. Premilo.
+4. Nella pagina di autorizzazione di Strava lascia spuntate tutte le caselle:
    - l'accesso alle attività private, per leggerle tutte;
    - il caricamento delle attività, se usi Strava come destinazione.
 
 L'app API resta tua: funziona con il tuo account e non serve chiedere approvazioni a Strava.
+
+Se la lettura automatica non funziona (Strava può cambiare la pagina), tocca **Oppure inserisci
+le chiavi a mano** e copia Client ID e Client Secret. L'accesso con Google non funziona dentro le
+app: in quel caso entra con email e password di Strava, oppure usa l'inserimento a mano.
 
 ### 4. Intervals.icu (solo se lo usi)
 
@@ -174,17 +182,26 @@ Come per Strava, crei gratis una tua app sviluppatore sul sito del servizio e l'
 | Polar | <https://admin.polaraccesslink.com> | serve l'account Polar Flow |
 | Withings | <https://developer.withings.com/dashboard> | scegli un'app per il "Public API" |
 
-1. Nell'app sviluppatore, come indirizzo di ritorno (redirect URI o callback URL) scrivi
-   esattamente `https://luke24-git.github.io/Sync-Health/oauth/`. Nell'app Sync-Health c'è il
-   pulsante **Copia**.
-2. Copia **Client ID** e **Client Secret** nella sezione del servizio e premi **Collega**.
-3. Accedi al tuo account nel browser e consenti l'accesso: la pagina di ritorno riapre Sync-Health,
-   che completa il collegamento.
+1. Nella sezione del servizio premi **Accedi con Oura** (o Polar, Withings): dentro l'app si apre
+   la pagina sviluppatore del servizio. Accedi con il tuo account.
+2. Se non hai ancora un'app sviluppatore, creala lì. Come indirizzo di ritorno (redirect URI o
+   callback URL) scrivi esattamente `https://luke24-git.github.io/Sync-Health/oauth/`: in cima
+   alla finestra c'è il pulsante per copiarlo.
+3. Apri la pagina della tua app, dove si vedono Client ID e Client Secret (se il secret è
+   nascosto, mostralo). L'app li legge da sola; quando li trova compare **Collega**: premilo e
+   consenti l'accesso. Il collegamento si completa nella stessa finestra.
+
+Anche qui c'è **Oppure inserisci le chiavi a mano**: copi Client ID e Client Secret e
+l'autorizzazione si apre nel browser; la pagina di ritorno riapre Sync-Health.
 
 La pagina di ritorno è nella cartella `docs/oauth` di questa repository, pubblicata con GitHub
 Pages. Non salva niente: passa all'app il codice che il servizio ha appena dato, che da solo non
 basta per accedere ai dati (serve anche il Client Secret, che resta sul telefono). Va aperta sul
-telefono dove è installata l'app.
+telefono dove è installata l'app. Con **Accedi con…** non viene nemmeno caricata: l'app prende il
+codice prima.
+
+Le pagine sviluppatore di Oura, Polar e Withings non le ho potute provare con un account vero:
+se l'app non trova le chiavi, usa l'inserimento a mano.
 
 ## Provala sul PC con l'emulatore
 

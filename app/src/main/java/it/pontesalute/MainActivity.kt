@@ -84,6 +84,17 @@ class MainActivity : ComponentActivity() {
         folderCallback = null
     }
 
+    /** Ritorno dalla finestra di accesso: l'indirizzo con il codice, gestito come un ritorno dal browser. */
+    private val keysLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val url = r.data?.getStringExtra(KeysActivity.EXTRA_REDIRECT) ?: return@registerForActivityResult
+        var uri = Uri.parse(url)
+        // La pagina di passaggio non viene caricata: si passa direttamente il suo contenuto
+        if (url.startsWith(Cloud.REDIRECT_URI)) uri = Uri.parse("pontesalute://oauth?" + uri.encodedQuery.orEmpty())
+        handleOAuthRedirect(Intent(Intent.ACTION_VIEW, uri))
+    }
+
+    private fun signIn(service: String) = keysLauncher.launch(KeysActivity.intent(this, service))
+
     private fun pickFolder(onPicked: (Uri) -> Unit) {
         folderCallback = onPicked
         folderLauncher.launch(null)
@@ -406,12 +417,16 @@ class MainActivity : ComponentActivity() {
                 else -> {
                     var id by remember { mutableStateOf(prefs.clientId) }
                     var secret by remember { mutableStateOf(prefs.clientSecret) }
+                    var manual by remember { mutableStateOf(false) }
                     Text(
-                        "Serve solo se usi Strava come sorgente o destinazione. Crea gratis un'app API su " +
-                            "strava.com/settings/api (Authorization Callback Domain: localhost) e incolla qui " +
-                            "Client ID e Client Secret.",
+                        "Serve solo se usi Strava come sorgente o destinazione. Accedi dalla pagina di Strava: " +
+                            "l'app legge da lì Client ID e Client Secret della tua app API (se non ce l'hai, la crei " +
+                            "lì, gratis, con Authorization Callback Domain: localhost).",
                         fontSize = 13.sp,
                     )
+                    Button(onClick = { signIn("STRAVA") }) { Text("Accedi con Strava") }
+                    TextButton(onClick = { manual = !manual }) { Text(if (manual) "Nascondi" else "Oppure inserisci le chiavi a mano") }
+                    if (manual) {
                     OutlinedTextField(
                         id, { id = it }, label = { Text("Client ID") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -421,14 +436,15 @@ class MainActivity : ComponentActivity() {
                         secret, { secret = it }, label = { Text("Client Secret") }, singleLine = true,
                         visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
                     )
-                    Button(
+                    OutlinedButton(
                         enabled = id.isNotBlank() && secret.isNotBlank(),
                         onClick = {
                             prefs.clientId = id
                             prefs.clientSecret = secret
                             startActivity(Intent(Intent.ACTION_VIEW, StravaApi(prefs).authorizeUri()))
                         },
-                    ) { Text("Collega Strava") }
+                    ) { Text("Collega con queste chiavi") }
+                    }
                 }
             }
         }
@@ -485,27 +501,32 @@ class MainActivity : ComponentActivity() {
             } else {
                 var id by remember { mutableStateOf(auth.clientId) }
                 var secret by remember { mutableStateOf(auth.clientSecret) }
+                var manual by remember { mutableStateOf(false) }
                 val clipboard = LocalClipboardManager.current
                 Text(
-                    "Serve solo se usi ${cloud.label} come sorgente. Crea gratis un'app sviluppatore su " +
-                        "${cloud.devSite} e come indirizzo di ritorno (redirect / callback URI) scrivi:",
+                    "Serve solo se usi ${cloud.label} come sorgente. Accedi dalla pagina sviluppatore di " +
+                        "${cloud.label}: l'app legge da lì Client ID e Client Secret della tua app (se non ce l'hai, " +
+                        "la crei lì, gratis). Come indirizzo di ritorno (redirect / callback URI) va scritto:",
                     fontSize = 13.sp,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(Cloud.REDIRECT_URI, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     TextButton(onClick = { clipboard.setText(AnnotatedString(Cloud.REDIRECT_URI)) }) { Text("Copia") }
                 }
-                Text("Poi incolla qui Client ID e Client Secret.", fontSize = 13.sp)
-                OutlinedTextField(id, { id = it }, label = { Text("Client ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(
-                    secret, { secret = it }, label = { Text("Client Secret") }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
-                )
-                Button(enabled = id.isNotBlank() && secret.isNotBlank() && !connecting, onClick = {
-                    auth.clientId = id
-                    auth.clientSecret = secret
-                    startActivity(Intent(Intent.ACTION_VIEW, auth.authorizeUri()))
-                }) { Text("Collega ${cloud.label}") }
+                Button(enabled = !connecting, onClick = { signIn(cloud.name) }) { Text("Accedi con ${cloud.label}") }
+                TextButton(onClick = { manual = !manual }) { Text(if (manual) "Nascondi" else "Oppure inserisci le chiavi a mano") }
+                if (manual) {
+                    OutlinedTextField(id, { id = it }, label = { Text("Client ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        secret, { secret = it }, label = { Text("Client Secret") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedButton(enabled = id.isNotBlank() && secret.isNotBlank() && !connecting, onClick = {
+                        auth.clientId = id
+                        auth.clientSecret = secret
+                        startActivity(Intent(Intent.ACTION_VIEW, auth.authorizeUri()))
+                    }) { Text("Collega con queste chiavi") }
+                }
             }
         }
     }

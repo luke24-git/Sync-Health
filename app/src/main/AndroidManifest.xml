@@ -108,6 +108,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Accesso dalla pagina del servizio: legge Client ID e Secret e completa l'autorizzazione -->
+        <activity
+            android:name=".KeysActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Richiesto da Health Connect: spiegazione dei permessi (Android 13-) -->
         <activity
             android:name=".PrivacyActivity"
