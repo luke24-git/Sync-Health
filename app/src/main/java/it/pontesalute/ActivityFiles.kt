@@ -282,6 +282,14 @@ object ActivityFiles {
             var manufacturer = -1
             var productName: String? = null
             var localOffset: Long? = null
+            var laps = 0
+            var lapStart: Instant? = null
+            var lapElapsed = 0.0
+            var lapDist = 0.0
+            var lapCal = 0.0
+            var lapAscent = 0.0
+            var lapSport = -1
+            var lapSubSport = -1
 
             while (pos < end) {
                 val h = b[pos++].toInt() and 0xFF
@@ -352,6 +360,21 @@ object ActivityFiles {
                         values[11]?.let { calSum += it.toDouble() }
                         values[22]?.let { ascentSum += it.toDouble() }
                     }
+                    19 -> { // lap: serve se il file non ha la sessione
+                        laps++
+                        values[2]?.let { s ->
+                            val i = Instant.ofEpochSecond(s + EPOCH)
+                            if (lapStart?.let { i.isBefore(it) } != false) lapStart = i
+                        }
+                        if (lapSport < 0) { lapSport = values[25]?.toInt() ?: -1; lapSubSport = values[39]?.toInt() ?: -1 }
+                        values[7]?.let { lapElapsed += it / 1000.0 }
+                        values[9]?.let { lapDist += it / 100.0 }
+                        values[11]?.let { lapCal += it.toDouble() }
+                        values[21]?.let { lapAscent += it.toDouble() }
+                    }
+                    12 -> if (sport < 0) { // sport
+                        sport = values[0]?.toInt() ?: -1; subSport = values[1]?.toInt() ?: -1
+                    }
                     20 -> if (ts != null) { // record
                         val lat = values[0]?.let { it * SEMICIRCLE }
                         val lng = values[1]?.let { it * SEMICIRCLE }
@@ -370,7 +393,14 @@ object ActivityFiles {
                 totals.distance = distSum.takeIf { it > 0 }
                 totals.calories = calSum.takeIf { it > 0 }
                 totals.ascent = ascentSum.takeIf { it > 0 }
+            } else if (laps > 0) {
+                totals.start = lapStart
+                totals.elapsed = lapElapsed.takeIf { it > 0 }
+                totals.distance = lapDist.takeIf { it > 0 }
+                totals.calories = lapCal.takeIf { it > 0 }
+                totals.ascent = lapAscent.takeIf { it > 0 }
             }
+            if (sport < 0) { sport = lapSport; subSport = lapSubSport }
             val offset = localOffset?.takeIf { abs(it) <= 18 * 3600 && it % 900 == 0L }?.let { ZoneOffset.ofTotalSeconds(it.toInt()) }
             val brand = when (manufacturer) {
                 1 -> "Garmin"; 23 -> "Suunto"; 32 -> "Wahoo"; 123 -> "Polar"; 260 -> "Zwift"; 265 -> "Strava"; 294 -> "COROS"
