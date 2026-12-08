@@ -28,6 +28,7 @@ object JobRunner {
 
     private fun usesHc(job: SyncJob) = job.source?.kind == Kind.HEALTH_CONNECT || AppRef.HEALTH_CONNECT in job.destinations
     private fun usesStrava(job: SyncJob) = job.source?.kind == Kind.STRAVA || AppRef.STRAVA in job.destinations
+    private val CLOUDS = setOf(Kind.OURA, Kind.POLAR, Kind.WITHINGS)
     private fun usesIntervals(job: SyncJob) = job.source?.kind == Kind.INTERVALS || AppRef.INTERVALS in job.destinations
 
     /** Cosa manca per poter eseguire la sincronizzazione (null = si può). */
@@ -37,6 +38,7 @@ object JobRunner {
         return when {
             usesStrava(job) && !prefs.isConnected -> "Collega Strava"
             usesIntervals(job) && prefs.intervalsKey == null -> "Collega Intervals.icu"
+            src.kind in CLOUDS && !CloudAuth(prefs, Cloud.of(src.kind)).connected -> "Collega ${Cloud.of(src.kind).label}"
             AppRef.STRAVA in job.destinations && !prefs.canUploadToStrava ->
                 "Ricollega Strava consentendo il caricamento delle attività"
             usesHc(job) && HcPermissions.sdkStatus(context) != HealthConnectClient.SDK_AVAILABLE -> "Health Connect non disponibile"
@@ -81,6 +83,9 @@ object JobRunner {
         val source: Source = when (src.kind) {
             Kind.STRAVA -> StravaSource(api)
             Kind.INTERVALS -> IntervalsSource(icu)
+            Kind.OURA -> OuraSource(CloudAuth(prefs, Cloud.OURA))
+            Kind.POLAR -> PolarSource(CloudAuth(prefs, Cloud.POLAR))
+            Kind.WITHINGS -> WithingsSource(CloudAuth(prefs, Cloud.WITHINGS))
             Kind.HEALTH_CONNECT -> HealthConnectSource(reader, src.pkg!!, job.sourceLabel)
             Kind.FILES -> FileSource(context, Uri.parse(job.importFolder!!))
         }
@@ -89,6 +94,8 @@ object JobRunner {
                 Kind.HEALTH_CONNECT -> HealthConnectDestination(HealthConnectWriter(context), reader, granted)
                 Kind.STRAVA -> StravaDestination(api)
                 Kind.INTERVALS -> IntervalsDestination(icu)
+                // Le loro API non accettano dati da altre app: nell'app non compaiono tra le destinazioni
+                Kind.OURA, Kind.POLAR, Kind.WITHINGS -> return result("${Apps.label(it)} non può essere una destinazione")
                 Kind.FILES -> FileDestination(context, Uri.parse(job.exportFolder!!), job.formats)
             }
         }
@@ -197,6 +204,8 @@ object JobRunner {
             return result(e.message, retry = e.code >= 500)
         } catch (e: IntervalsException) {
             return result(e.message, retry = e.code >= 500 || e.code == 429)
+        } catch (e: CloudException) {
+            return result(e.message, retry = e.code >= 500 || e.code == 429)
         } catch (e: IOException) {
             return result("Problema di rete: ${e.message}", retry = true)
         } catch (e: Exception) {
@@ -229,6 +238,7 @@ object JobRunner {
             e.message ?: e.javaClass.simpleName
         is StravaException -> if (e.code in 400..499 && e.code != 401) e.message else null
         is IntervalsException -> if (e.code in 400..499 && e.code !in setOf(401, 403, 429)) e.message else null
+        is CloudException -> if (e.code in 400..499 && e.code !in setOf(401, 403, 429)) e.message else null
         else -> null
     }
 }

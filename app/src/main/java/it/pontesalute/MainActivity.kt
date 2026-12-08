@@ -18,6 +18,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -138,6 +140,7 @@ class MainActivity : ComponentActivity() {
         val uri = intent?.data ?: return
         if (uri.scheme != "pontesalute") return
         setIntent(Intent(this, MainActivity::class.java))
+        if (uri.host == "oauth") return handleCloudRedirect(uri)
         val code = uri.getQueryParameter("code")
         if (code == null) {
             prefs.appendLog("Collegamento Strava annullato" + (uri.getQueryParameter("error")?.let { " ($it)" } ?: ""))
@@ -158,6 +161,36 @@ class MainActivity : ComponentActivity() {
                 prefs.appendLog("Strava collegato: ${prefs.athleteName.orEmpty()}")
             } catch (e: Exception) {
                 prefs.appendLog("Errore collegamento Strava: ${e.message}")
+            }
+            connecting = false
+            tick++
+        }
+    }
+
+    /** Ritorno da Oura, Polar o Withings attraverso la pagina di passaggio: pontesalute://oauth?code=...&state=... */
+    private fun handleCloudRedirect(uri: Uri) {
+        val state = uri.getQueryParameter("state")
+        val cloud = Cloud.entries.firstOrNull { state?.startsWith(it.name.lowercase() + "-") == true }
+        val auth = cloud?.let { CloudAuth(prefs, it) }
+        if (auth == null || !auth.expects(state)) {
+            prefs.appendLog("Ritorno da un collegamento non avviato da questa app: ignorato")
+            tick++
+            return
+        }
+        val code = uri.getQueryParameter("code")
+        if (code == null) {
+            prefs.appendLog("Collegamento ${cloud.label} annullato" + (uri.getQueryParameter("error")?.let { " ($it)" } ?: ""))
+            tick++
+            return
+        }
+        lifecycleScope.launch {
+            connecting = true
+            try {
+                auth.exchangeCode(code)
+                prefs.appendLog("${cloud.label} collegato")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                prefs.appendLog("Errore collegamento ${cloud.label}: ${e.message}")
             }
             connecting = false
             tick++
@@ -207,6 +240,9 @@ class MainActivity : ComponentActivity() {
         val others = listOf(
             SourceOption(AppRef.STRAVA, "Strava", "allenamenti, dal tuo account Strava"),
             SourceOption(AppRef.INTERVALS, "Intervals.icu", "allenamenti e valori giornalieri (peso, HRV, battito a riposo…)"),
+            SourceOption(AppRef(Kind.OURA), "Oura", "dall'account Oura: sonno, battito, HRV, passi, allenamenti…"),
+            SourceOption(AppRef(Kind.POLAR), "Polar Flow", "allenamenti degli ultimi 30 giorni, dall'account Polar"),
+            SourceOption(AppRef(Kind.WITHINGS), "Withings", "dall'account Withings: peso, composizione corporea, pressione…"),
             SourceOption(AppRef.FILES, "File", "GPX, TCX, FIT (anche .gz) e CSV da una cartella del telefono"),
         )
         return (hc + others).sortedBy { it.name.lowercase() }
@@ -250,6 +286,7 @@ class MainActivity : ComponentActivity() {
                 HealthConnectSection()
                 StravaSection(ui)
                 IntervalsSection()
+                Cloud.entries.forEach { CloudSection(it) }
                 LogSection(ui.log)
                 Spacer(Modifier.height(24.dp))
             }
@@ -434,6 +471,41 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }) { Text("Collega Intervals.icu") }
+            }
+        }
+    }
+
+    @Composable
+    private fun CloudSection(cloud: Cloud) {
+        val auth = remember(tick) { CloudAuth(prefs, cloud) }
+        Section(cloud.label) {
+            if (auth.connected) {
+                Text("Collegato ✓")
+                OutlinedButton(onClick = { auth.disconnect(); tick++ }) { Text("Scollega") }
+            } else {
+                var id by remember { mutableStateOf(auth.clientId) }
+                var secret by remember { mutableStateOf(auth.clientSecret) }
+                val clipboard = LocalClipboardManager.current
+                Text(
+                    "Serve solo se usi ${cloud.label} come sorgente. Crea gratis un'app sviluppatore su " +
+                        "${cloud.devSite} e come indirizzo di ritorno (redirect / callback URI) scrivi:",
+                    fontSize = 13.sp,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(Cloud.REDIRECT_URI, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(Cloud.REDIRECT_URI)) }) { Text("Copia") }
+                }
+                Text("Poi incolla qui Client ID e Client Secret.", fontSize = 13.sp)
+                OutlinedTextField(id, { id = it }, label = { Text("Client ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    secret, { secret = it }, label = { Text("Client Secret") }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+                )
+                Button(enabled = id.isNotBlank() && secret.isNotBlank() && !connecting, onClick = {
+                    auth.clientId = id
+                    auth.clientSecret = secret
+                    startActivity(Intent(Intent.ACTION_VIEW, auth.authorizeUri()))
+                }) { Text("Collega ${cloud.label}") }
             }
         }
     }

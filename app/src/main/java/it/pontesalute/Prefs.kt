@@ -48,6 +48,10 @@ class Prefs(context: Context) {
         get() = p.getString("intervals_name", null)
         set(v) = p.edit().putString("intervals_name", v).apply()
 
+    // --- Valori generici (Oura, Polar, Withings: vedi CloudAuth) ---
+    fun str(key: String): String? = p.getString(key, null)
+    fun put(key: String, value: String?) = p.edit().putString(key, value).apply()
+
     // --- Sincronizzazioni ---
     val jobs: List<SyncJob>
         get() {

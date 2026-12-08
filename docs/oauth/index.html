@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Sync-Health · ritorno all'app</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 3rem auto; padding: 0 1.2rem; line-height: 1.5; color: #1b1b1f; }
+  a.btn { display: inline-block; margin-top: 1rem; padding: .8rem 1.4rem; border-radius: 2rem; background: #1e6fd9; color: #fff; text-decoration: none; font-weight: 600; }
+  .small { font-size: .9rem; color: #555; }
+</style>
+</head>
+<body>
+<h1>Torna a Sync-Health</h1>
+<p id="msg">Sto riaprendo l'app per completare il collegamento…</p>
+<a class="btn" id="open" href="#">Apri Sync-Health</a>
+<p class="small">Questa pagina non salva niente: passa all'app, sul tuo telefono, il codice che il servizio ha
+appena dato. Se l'app non si apre da sola, tocca il pulsante. Va aperta sul telefono dove hai installato Sync-Health.</p>
+<script>
+  // Il codice di autorizzazione da solo non basta: serve anche il "client secret", che resta nell'app.
+  var query = window.location.search.replace(/^\?/, "");
+  var open = document.getElementById("open");
+  if (!query) {
+    document.getElementById("msg").textContent = "Nessun dato da passare all'app: avvia il collegamento da Sync-Health.";
+    open.style.display = "none";
+  } else {
+    var android = /Android/i.test(navigator.userAgent);
+    var target = android
+      ? "intent://oauth?" + query + "#Intent;scheme=pontesalute;package=it.pontesalute;end"
+      : "pontesalute://oauth?" + query;
+    open.href = target;
+    // Toglie il codice dalla barra degli indirizzi e dalla cronologia
+    history.replaceState(null, "", window.location.pathname);
+    window.location.replace(target);
+  }
+</script>
+</body>
+</html>

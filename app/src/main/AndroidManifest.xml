@@ -97,6 +97,15 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="pontesalute" android:host="localhost" />
             </intent-filter>
+
+            <!-- Ritorno da OAuth di Oura, Polar e Withings, passando dalla pagina su GitHub Pages:
+                 pontesalute://oauth?code=...&state=... -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="pontesalute" android:host="oauth" />
+            </intent-filter>
         </activity>
 
         <!-- Richiesto da Health Connect: spiegazione dei permessi (Android 13-) -->

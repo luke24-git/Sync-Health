@@ -260,7 +260,7 @@ sealed interface Payload {
 }
 
 /** Come si raggiunge un'app. */
-enum class Kind { HEALTH_CONNECT, STRAVA, INTERVALS, FILES }
+enum class Kind { HEALTH_CONNECT, STRAVA, INTERVALS, OURA, POLAR, WITHINGS, FILES }
 
 /**
  * Un'app sorgente o destinazione. Come sorgente Health Connect ha [pkg]: l'app che ha scritto i dati
@@ -311,6 +311,7 @@ object Apps {
         Kind.HEALTH_CONNECT -> ref.pkg?.let(::name) ?: "Samsung Health e Health Connect"
         Kind.STRAVA -> "Strava"
         Kind.INTERVALS -> "Intervals.icu"
+        Kind.OURA, Kind.POLAR, Kind.WITHINGS -> Cloud.of(ref.kind).label
         Kind.FILES -> "File"
     }
 
@@ -318,6 +319,7 @@ object Apps {
     fun types(ref: AppRef): Set<DataType> = when (ref.kind) {
         Kind.STRAVA -> setOf(DataType.WORKOUTS)
         Kind.INTERVALS -> IntervalsApi.TYPES
+        Kind.OURA, Kind.POLAR, Kind.WITHINGS -> Cloud.of(ref.kind).types
         else -> DataType.entries.toSet()
     }
 }
