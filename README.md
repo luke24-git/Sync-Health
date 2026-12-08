@@ -39,12 +39,19 @@ L'app mostra sei passi, con un segno ✓ quando sono a posto:
    alla volta.
 5. **Scarica il file su questo telefono**: apri l'email di Zepp sul telefono Android e scarica il
    file .zip. Non serve estrarlo.
-6. **Copia in Samsung Health**: in Sync-Health premi **Scegli il file di Zepp**, scrivi la password
+6. **Copia in Samsung Health**: in Sync-Health premi **Scegli il file**, scegli lo zip di Zepp, scrivi la password
    e premi **Apri il file**. L'app mostra quanti allenamenti ha trovato; premi **Copia in Samsung
    Health**. Poi apri Samsung Health: prende gli allenamenti da Health Connect quando si apre.
 
 Se l'app non trova allenamenti nel file, mostra l'elenco dei file che ha letto con le loro
 intestazioni: fai uno screenshot e apri una segnalazione, così si può riconoscere il formato.
+
+## Singoli allenamenti: .fit, .gpx, .tcx
+
+Al passo 6 puoi scegliere anche uno o più file di singoli allenamenti invece dello zip: **.fit**,
+**.gpx**, **.tcx** (anche compressi **.gz**). Nel selettore tieni premuto il primo file e tocca gli
+altri per sceglierne più di uno. Questi file hanno tutto l'allenamento: oltre a sport, orari,
+durata, distanza e calorie anche **percorso GPS**, **battito** e dislivello, se il file li contiene.
 
 ## Limiti
 

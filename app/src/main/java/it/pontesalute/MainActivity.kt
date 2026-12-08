@@ -75,8 +75,8 @@ class MainActivity : ComponentActivity() {
     private val permissionLauncher =
         registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { refresh() }
 
-    private val fileLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) readFile(uri)
+    private val fileLauncher = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) pick(uris)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -169,6 +169,57 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun displayName(uri: Uri): String =
+        runCatching {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0) else null
+            }
+        }.getOrNull() ?: uri.lastPathSegment.orEmpty()
+
+    /** Uno zip (esportazione di Zepp o di Salute) oppure uno o più file di allenamento (.fit, .gpx, .tcx). */
+    private fun pick(uris: List<Uri>) {
+        val names = uris.map { displayName(it) }
+        if (names.all { ActivityFiles.isActivity(it) }) readActivities(uris.zip(names))
+        else if (uris.size == 1) readFile(uris[0])
+        else {
+            found = null
+            result = null
+            needPassword = false
+            error = "Scegli uno zip da solo, oppure solo file di allenamento (.fit, .gpx, .tcx)."
+        }
+    }
+
+    /** Legge i singoli file di allenamento: hanno tutto, percorso GPS e battito compresi. */
+    private fun readActivities(files: List<Pair<Uri, String>>) {
+        found = null
+        result = null
+        error = null
+        needPassword = false
+        apple = false
+        lifecycleScope.launch {
+            showBusy("Lettura dei file…")
+            val list = mutableListOf<AppleHealth.Found>()
+            val bad = mutableListOf<String>()
+            for ((i, f) in files.withIndex()) {
+                val (uri, name) = f
+                progress = (i + 1f) / files.size
+                try {
+                    val w = withContext(Dispatchers.IO) {
+                        contentResolver.openInputStream(uri)?.use { ActivityFiles.parse(name, it.buffered(), "file-$name") }
+                            ?: throw IllegalStateException("file non disponibile")
+                    }
+                    list += AppleHealth.Found(w, w.deviceName ?: "File", null)
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    bad += "$name (${e.message ?: e.javaClass.simpleName})"
+                }
+            }
+            show(list.sortedBy { it.workout.start }, emptyList())
+            if (bad.isNotEmpty()) error = "Non riesco a leggere: " + bad.take(5).joinToString("; ")
+            showBusy(null)
+        }
+    }
+
     private fun readFile(uri: Uri) {
         found = null
         result = null
@@ -194,8 +245,8 @@ class MainActivity : ComponentActivity() {
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                error = "Non riesco a leggere il file (${e.message ?: e.javaClass.simpleName}). Scegli il file .zip " +
-                    "che ti ha mandato Zepp, senza estrarlo."
+                error = "Non riesco a leggere il file (${e.message ?: e.javaClass.simpleName}). Scegli lo zip " +
+                    "che ti ha mandato Zepp, senza estrarlo, oppure file .fit, .gpx o .tcx."
             }
             showBusy(null)
         }
@@ -224,7 +275,7 @@ class MainActivity : ComponentActivity() {
         chosen.clear()
         list.map { it.source }.distinct().forEach { chosen[it] = true }
         found = list
-        if (list.isEmpty()) error = if (apple) "Nel file non ci sono allenamenti." else
+        if (list.isEmpty()) error = if (apple || files.isEmpty()) "Nel file non ci sono allenamenti." else
             "Nel file non ho trovato allenamenti. File letti:\n" + files.take(12).joinToString("\n") +
                 "\nFai uno screenshot di questa pagina: serve per riconoscere il formato."
     }
@@ -371,8 +422,13 @@ class MainActivity : ComponentActivity() {
 
                 Step("6", "Copia in Samsung Health", result != null && error == null, result ?: "Scegli il file scaricato") {
                     val working = busy != null
+                    Text(
+                        "Lo zip di Zepp con tutti i dati, oppure uno o più file di singoli allenamenti " +
+                            "(.fit, .gpx, .tcx): questi hanno anche percorso GPS e battito.",
+                        fontSize = 13.sp,
+                    )
                     OutlinedButton(onClick = { fileLauncher.launch(arrayOf("*/*")) }, enabled = !working && hcOk) {
-                        Text(if (list == null && !needPassword) "Scegli il file di Zepp" else "Scegli un altro file")
+                        Text(if (list == null && !needPassword) "Scegli il file" else "Scegli un altro file")
                     }
                     if (needPassword) {
                         OutlinedTextField(
@@ -382,7 +438,7 @@ class MainActivity : ComponentActivity() {
                         Button(onClick = ::unlock, enabled = !working && password.isNotBlank()) { Text("Apri il file") }
                     }
                     if (list != null && list.isNotEmpty()) {
-                        Text("Trovati ${list.size} allenamenti, dal ${day(list.first())} al ${day(list.last())}:", fontSize = 14.sp)
+                        Text(if (list.size == 1) "Trovato 1 allenamento, del ${day(list.first())}:" else "Trovati ${list.size} allenamenti, dal ${day(list.first())} al ${day(list.last())}:", fontSize = 14.sp)
                         list.groupingBy { it.source }.eachCount().entries.sortedByDescending { it.value }.forEach { (src, n) ->
                             Row(
                                 Modifier.fillMaxWidth().toggleable(
@@ -393,7 +449,7 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 Checkbox(checked = chosen[src] == true, onCheckedChange = null, enabled = !working)
                                 Spacer(Modifier.width(8.dp))
-                                Text("$src · $n allenamenti", fontSize = 14.sp)
+                                Text("$src · $n " + if (n == 1) "allenamento" else "allenamenti", fontSize = 14.sp)
                             }
                         }
                         Button(onClick = ::copy, enabled = !working && permissionsOk && chosen.values.any { it }) {
@@ -418,8 +474,8 @@ class MainActivity : ComponentActivity() {
 
                 HorizontalDivider(color = Line)
                 Text(
-                    "Da sapere: il file di Zepp contiene il riepilogo di ogni allenamento (sport, orario, durata, " +
-                        "distanza, calorie), senza percorso GPS né battito. Samsung Health decide quali dati prendere " +
+                    "Da sapere: lo zip di Zepp contiene il riepilogo di ogni allenamento (sport, orario, durata, " +
+                        "distanza, calorie), senza percorso GPS né battito; i file .fit, .gpx e .tcx li hanno. Samsung Health decide quali dati prendere " +
                         "da Health Connect e può cambiare da una versione all'altra.",
                     fontSize = 12.sp, color = Muted,
                 )
