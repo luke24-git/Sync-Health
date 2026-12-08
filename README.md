@@ -145,30 +145,33 @@ impostate si perdono.
 
 ### 3. Strava (solo se lo usi)
 
-1. Nell'app premi **Accedi con Strava**: dentro l'app si apre la pagina
-   <https://www.strava.com/settings/api>. Accedi con il tuo account Strava (la password la scrivi
-   tu, nella pagina di Strava: l'app non la vede).
+Tutti gli accessi avvengono nel **browser predefinito del telefono** (Chrome, Samsung Internet,
+Firefox…), dove puoi essere già collegato e dove funziona anche "Accedi con Google". L'app non
+vede mai la tua password.
+
+1. Nell'app premi **Apri la pagina di Strava nel browser**: si apre
+   <https://www.strava.com/settings/api>. Accedi con il tuo account Strava.
 2. Se non hai ancora un'app API, creala lì:
    - Application Name: quello che vuoi; Category: una qualsiasi; Website: `http://localhost`
    - **Authorization Callback Domain: `localhost`**
    - Se Strava te lo chiede, carica un'icona qualsiasi.
-3. Se il Client Secret è nascosto, tocca **show**. L'app legge da sola **Client ID** e **Client
-   Secret** dalla pagina: quando li trova, in basso compare **Collega Strava**. Premilo.
-4. Nella pagina di autorizzazione di Strava lascia spuntate tutte le caselle:
+3. Copia il **Client ID** e torna in Sync-Health: l'app lo incolla da sola. Poi, di nuovo nel
+   browser, copia il **Client Secret** (se è nascosto tocca **show**) e torna: anche quello viene
+   incollato. Puoi sempre scriverli o correggerli a mano nei campi.
+4. Premi **Accedi con Strava**: la pagina di autorizzazione si apre nel browser. Lascia spuntate
+   tutte le caselle:
    - l'accesso alle attività private, per leggerle tutte;
    - il caricamento delle attività, se usi Strava come destinazione.
+5. Dopo **Autorizza** il browser riapre Sync-Health, che completa il collegamento.
 
 L'app API resta tua: funziona con il tuo account e non serve chiedere approvazioni a Strava.
 
-Se la lettura automatica non funziona (Strava può cambiare la pagina), tocca **Oppure inserisci
-le chiavi a mano** e copia Client ID e Client Secret. L'accesso con Google non funziona dentro le
-app: in quel caso entra con email e password di Strava, oppure usa l'inserimento a mano.
-
 ### 4. Intervals.icu (solo se lo usi)
 
-1. Su <https://intervals.icu> apri **Settings**, poi **Developer Settings**, e genera una chiave API.
-2. Incollala nell'app, nella sezione **Intervals.icu**, e premi **Collega Intervals.icu**. L'app
-   controlla subito che la chiave funzioni.
+1. Premi **Apri la pagina di Intervals.icu nel browser**, accedi, apri **Developer Settings** e
+   genera una chiave API.
+2. Copiala e torna in Sync-Health: l'app la incolla da sola. Premi **Collega Intervals.icu**:
+   l'app controlla subito che la chiave funzioni.
 
 La chiave resta sul telefono, nelle preferenze private dell'app.
 
@@ -182,26 +185,25 @@ Come per Strava, crei gratis una tua app sviluppatore sul sito del servizio e l'
 | Polar | <https://admin.polaraccesslink.com> | serve l'account Polar Flow |
 | Withings | <https://developer.withings.com/dashboard> | scegli un'app per il "Public API" |
 
-1. Nella sezione del servizio premi **Accedi con Oura** (o Polar, Withings): dentro l'app si apre
-   la pagina sviluppatore del servizio. Accedi con il tuo account.
-2. Se non hai ancora un'app sviluppatore, creala lì. Come indirizzo di ritorno (redirect URI o
-   callback URL) scrivi esattamente `https://luke24-git.github.io/Sync-Health/oauth/`: in cima
-   alla finestra c'è il pulsante per copiarlo.
-3. Apri la pagina della tua app, dove si vedono Client ID e Client Secret (se il secret è
-   nascosto, mostralo). L'app li legge da sola; quando li trova compare **Collega**: premilo e
-   consenti l'accesso. Il collegamento si completa nella stessa finestra.
+Anche qui tutto avviene nel browser predefinito del telefono.
 
-Anche qui c'è **Oppure inserisci le chiavi a mano**: copi Client ID e Client Secret e
-l'autorizzazione si apre nel browser; la pagina di ritorno riapre Sync-Health.
+1. Nella sezione del servizio tocca **Copia** accanto all'indirizzo di ritorno, poi **Apri la
+   pagina di Oura nel browser** (o Polar, Withings) e accedi con il tuo account.
+2. Se non hai ancora un'app sviluppatore, creala lì. Come indirizzo di ritorno (redirect URI o
+   callback URL) incolla esattamente `https://luke24-git.github.io/Sync-Health/oauth/`.
+3. Copia **Client ID**, torna in Sync-Health (viene incollato da solo), poi fai lo stesso con il
+   **Client Secret**.
+4. Premi **Accedi con Oura** (o Polar, Withings): l'autorizzazione si apre nel browser. Dopo il
+   consenso la pagina di ritorno riapre Sync-Health, che completa il collegamento.
 
 La pagina di ritorno è nella cartella `docs/oauth` di questa repository, pubblicata con GitHub
 Pages. Non salva niente: passa all'app il codice che il servizio ha appena dato, che da solo non
 basta per accedere ai dati (serve anche il Client Secret, che resta sul telefono). Va aperta sul
-telefono dove è installata l'app. Con **Accedi con…** non viene nemmeno caricata: l'app prende il
-codice prima.
+telefono dove è installata l'app.
 
-Le pagine sviluppatore di Oura, Polar e Withings non le ho potute provare con un account vero:
-se l'app non trova le chiavi, usa l'inserimento a mano.
+L'incolla automatico prende dagli appunti solo un testo che sembra una chiave (una sola parola
+con almeno una cifra) e solo dopo che hai aperto la pagina del servizio dall'app; Android mostra
+l'avviso "Sync-Health ha incollato dagli appunti".
 
 ## Provala sul PC con l'emulatore
 

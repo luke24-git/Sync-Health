@@ -73,6 +73,12 @@
             <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
             <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
         </intent>
+        <!-- I browser installati: gli accessi ai servizi si aprono nel browser predefinito -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
 
     <application
@@ -107,13 +113,6 @@
                 <data android:scheme="pontesalute" android:host="oauth" />
             </intent-filter>
         </activity>
-
-        <!-- Accesso dalla pagina del servizio: legge Client ID e Secret e completa l'autorizzazione -->
-        <activity
-            android:name=".KeysActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden"
-            android:windowSoftInputMode="adjustResize" />
 
         <!-- Richiesto da Health Connect: spiegazione dei permessi (Android 13-) -->
         <activity

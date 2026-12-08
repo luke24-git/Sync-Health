@@ -1,8 +1,10 @@
 package it.pontesalute
 
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -84,16 +86,82 @@ class MainActivity : ComponentActivity() {
         folderCallback = null
     }
 
-    /** Ritorno dalla finestra di accesso: l'indirizzo con il codice, gestito come un ritorno dal browser. */
-    private val keysLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        val url = r.data?.getStringExtra(KeysActivity.EXTRA_REDIRECT) ?: return@registerForActivityResult
-        var uri = Uri.parse(url)
-        // La pagina di passaggio non viene caricata: si passa direttamente il suo contenuto
-        if (url.startsWith(Cloud.REDIRECT_URI)) uri = Uri.parse("pontesalute://oauth?" + uri.encodedQuery.orEmpty())
-        handleOAuthRedirect(Intent(Intent.ACTION_VIEW, uri))
+    /** Chiavi in compilazione per servizio ("STRAVA", "OURA", …): id e secret. */
+    private val draftId = mutableStateMapOf<String, String>()
+    private val draftSecret = mutableStateMapOf<String, String>()
+    /** Servizio di cui si è aperta la pagina sviluppatore: al ritorno si guardano gli appunti. */
+    private var waitingKeys: String? = null
+    private var lastClip: String? = null
+
+    /** Apre un indirizzo nel browser predefinito del telefono (non in un'altra app che lo rivendica). */
+    private fun openInBrowser(uri: Uri) {
+        val intent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+        browserPackage()?.let { intent.setPackage(it) }
+        try {
+            startActivity(intent)
+        } catch (e: Exception) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, uri))
+            } catch (e2: Exception) {
+                Toast.makeText(this, "Nessun browser trovato", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
-    private fun signIn(service: String) = keysLauncher.launch(KeysActivity.intent(this, service))
+    /**
+     * Il browser predefinito: chi apre un indirizzo qualsiasi (che nessuna app rivendica). Se non è
+     * stato scelto, il primo browser installato. Così le pagine dei servizi non finiscono nelle loro app.
+     */
+    private fun browserPackage(): String? {
+        val probe = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com/")).addCategory(Intent.CATEGORY_BROWSABLE)
+        @Suppress("DEPRECATION")
+        val def = packageManager.resolveActivity(probe, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName
+        if (def != null && def != "android") return def
+        @Suppress("DEPRECATION")
+        return packageManager.queryIntentActivities(probe, 0).firstOrNull()?.activityInfo?.packageName
+    }
+
+    /** Apre la pagina sviluppatore nel browser: Client ID e Secret copiati lì vengono incollati al ritorno. */
+    private fun openDevPage(service: String, url: String) {
+        waitingKeys = service
+        lastClip = clipText()
+        openInBrowser(Uri.parse(url))
+    }
+
+    private fun clipText(): String? = try {
+        (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
+            ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
+    } catch (e: Exception) {
+        null
+    }
+
+    /** Al ritorno dal browser: se negli appunti c'è una chiave appena copiata, va nel primo campo vuoto. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        val service = waitingKeys ?: return
+        if (!hasFocus) return
+        val clip = clipText() ?: return
+        if (clip == lastClip) return
+        lastClip = clip
+        if (!Keys.looksLikeKey(clip)) return
+        if (service == "INTERVALS") {
+            draftId[service] = clip
+            waitingKeys = null
+            Toast.makeText(this, "Chiave API incollata dagli appunti", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val id = draftId[service].orEmpty()
+        val secret = draftSecret[service].orEmpty()
+        val what = when {
+            clip == id || clip == secret -> return
+            id.isBlank() -> { draftId[service] = clip; "Client ID" }
+            secret.isBlank() -> { draftSecret[service] = clip; "Client Secret" }
+            else -> return
+        }
+        Toast.makeText(this, "$what incollato dagli appunti", Toast.LENGTH_SHORT).show()
+        if (draftId[service].orEmpty().isNotBlank() && draftSecret[service].orEmpty().isNotBlank()) waitingKeys = null
+    }
 
     private fun pickFolder(onPicked: (Uri) -> Unit) {
         folderCallback = onPicked
@@ -415,35 +483,17 @@ class MainActivity : ComponentActivity() {
                     OutlinedButton(onClick = { prefs.disconnect(); tick++ }) { Text("Scollega") }
                 }
                 else -> {
-                    var id by remember { mutableStateOf(prefs.clientId) }
-                    var secret by remember { mutableStateOf(prefs.clientSecret) }
-                    var manual by remember { mutableStateOf(false) }
                     Text(
-                        "Serve solo se usi Strava come sorgente o destinazione. Accedi dalla pagina di Strava: " +
-                            "l'app legge da lì Client ID e Client Secret della tua app API (se non ce l'hai, la crei " +
-                            "lì, gratis, con Authorization Callback Domain: localhost).",
+                        "Serve solo se usi Strava come sorgente o destinazione. Tutto avviene nel browser del " +
+                            "telefono: accedi a Strava e apri la tua app API (se non ce l'hai, creala gratis, con " +
+                            "Authorization Callback Domain: localhost). Copia Client ID e poi Client Secret: " +
+                            "tornando qui, l'app li incolla da sola.",
                         fontSize = 13.sp,
                     )
-                    Button(onClick = { signIn("STRAVA") }) { Text("Accedi con Strava") }
-                    TextButton(onClick = { manual = !manual }) { Text(if (manual) "Nascondi" else "Oppure inserisci le chiavi a mano") }
-                    if (manual) {
-                    OutlinedTextField(
-                        id, { id = it }, label = { Text("Client ID") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        secret, { secret = it }, label = { Text("Client Secret") }, singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedButton(
-                        enabled = id.isNotBlank() && secret.isNotBlank(),
-                        onClick = {
-                            prefs.clientId = id
-                            prefs.clientSecret = secret
-                            startActivity(Intent(Intent.ACTION_VIEW, StravaApi(prefs).authorizeUri()))
-                        },
-                    ) { Text("Collega con queste chiavi") }
+                    KeysForm("STRAVA", "Strava", "https://www.strava.com/settings/api", prefs.clientId, prefs.clientSecret) { id, secret ->
+                        prefs.clientId = id
+                        prefs.clientSecret = secret
+                        openInBrowser(StravaApi(prefs).authorizeUri())
                     }
                 }
             }
@@ -454,7 +504,7 @@ class MainActivity : ComponentActivity() {
     private fun IntervalsSection() {
         Section("Intervals.icu") {
             val scope = rememberCoroutineScope()
-            var key by remember { mutableStateOf("") }
+            val key = draftId["INTERVALS"].orEmpty()
             var status by remember { mutableStateOf<String?>(null) }
             val saved = prefs.intervalsKey
             if (saved != null) {
@@ -462,12 +512,16 @@ class MainActivity : ComponentActivity() {
                 OutlinedButton(onClick = { prefs.intervalsKey = null; prefs.intervalsName = null; tick++ }) { Text("Scollega") }
             } else {
                 Text(
-                    "Serve solo se usi Intervals.icu come sorgente o destinazione. Su intervals.icu apri " +
-                        "Impostazioni → Developer Settings, genera una chiave API e incollala qui.",
+                    "Serve solo se usi Intervals.icu come sorgente o destinazione. Nel browser del telefono " +
+                        "accedi a intervals.icu, apri Settings → Developer Settings, genera una chiave API e " +
+                        "copiala: tornando qui, l'app la incolla da sola.",
                     fontSize = 13.sp,
                 )
+                Button(onClick = { openDevPage("INTERVALS", "https://intervals.icu/settings") }) {
+                    Text("Apri la pagina di Intervals.icu nel browser")
+                }
                 OutlinedTextField(
-                    key, { key = it; status = null }, label = { Text("Chiave API") }, singleLine = true,
+                    key, { draftId["INTERVALS"] = it.trim(); status = null }, label = { Text("Chiave API") }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
                 )
                 status?.let { Text(it, fontSize = 13.sp) }
@@ -499,35 +553,60 @@ class MainActivity : ComponentActivity() {
                 Text("Collegato ✓")
                 OutlinedButton(onClick = { auth.disconnect(); tick++ }) { Text("Scollega") }
             } else {
-                var id by remember { mutableStateOf(auth.clientId) }
-                var secret by remember { mutableStateOf(auth.clientSecret) }
-                var manual by remember { mutableStateOf(false) }
                 val clipboard = LocalClipboardManager.current
                 Text(
-                    "Serve solo se usi ${cloud.label} come sorgente. Accedi dalla pagina sviluppatore di " +
-                        "${cloud.label}: l'app legge da lì Client ID e Client Secret della tua app (se non ce l'hai, " +
-                        "la crei lì, gratis). Come indirizzo di ritorno (redirect / callback URI) va scritto:",
+                    "Serve solo se usi ${cloud.label} come sorgente. Tutto avviene nel browser del telefono: " +
+                        "accedi a ${cloud.label} e apri la tua app sviluppatore (se non ce l'hai, creala gratis). " +
+                        "Come indirizzo di ritorno (redirect / callback URI) scrivi:",
                     fontSize = 13.sp,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(Cloud.REDIRECT_URI, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     TextButton(onClick = { clipboard.setText(AnnotatedString(Cloud.REDIRECT_URI)) }) { Text("Copia") }
                 }
-                Button(enabled = !connecting, onClick = { signIn(cloud.name) }) { Text("Accedi con ${cloud.label}") }
-                TextButton(onClick = { manual = !manual }) { Text(if (manual) "Nascondi" else "Oppure inserisci le chiavi a mano") }
-                if (manual) {
-                    OutlinedTextField(id, { id = it }, label = { Text("Client ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(
-                        secret, { secret = it }, label = { Text("Client Secret") }, singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedButton(enabled = id.isNotBlank() && secret.isNotBlank() && !connecting, onClick = {
-                        auth.clientId = id
-                        auth.clientSecret = secret
-                        startActivity(Intent(Intent.ACTION_VIEW, auth.authorizeUri()))
-                    }) { Text("Collega con queste chiavi") }
+                Text("Poi copia Client ID e Client Secret: tornando qui, l'app li incolla da sola.", fontSize = 13.sp)
+                KeysForm(cloud.name, cloud.label, "https://" + cloud.devSite, auth.clientId, auth.clientSecret) { id, secret ->
+                    auth.clientId = id
+                    auth.clientSecret = secret
+                    openInBrowser(auth.authorizeUri())
                 }
             }
+        }
+    }
+
+    /**
+     * Chiavi di un servizio: apre la pagina sviluppatore nel browser, riceve dagli appunti Client ID e
+     * Secret copiati lì (vedi onWindowFocusChanged), poi apre l'autorizzazione, sempre nel browser.
+     */
+    @Composable
+    private fun KeysForm(
+        service: String, label: String, devUrl: String, savedId: String, savedSecret: String,
+        onConnect: (String, String) -> Unit,
+    ) {
+        LaunchedEffect(service) {
+            if (draftId[service] == null) draftId[service] = savedId
+            if (draftSecret[service] == null) draftSecret[service] = savedSecret
+        }
+        val id = draftId[service].orEmpty()
+        val secret = draftSecret[service].orEmpty()
+        Button(onClick = { openDevPage(service, devUrl) }) { Text("Apri la pagina di $label nel browser") }
+        OutlinedTextField(
+            id, { draftId[service] = it.trim() }, label = { Text("Client ID") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            secret, { draftSecret[service] = it.trim() }, label = { Text("Client Secret") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(enabled = id.isNotBlank() && secret.isNotBlank() && !connecting, onClick = {
+                waitingKeys = null
+                onConnect(id, secret)
+            }) { Text("Accedi con $label") }
+            if (id.isNotBlank() || secret.isNotBlank()) OutlinedButton(onClick = {
+                draftId[service] = ""
+                draftSecret[service] = ""
+            }) { Text("Svuota") }
         }
     }
 
