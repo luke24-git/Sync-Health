@@ -6,20 +6,33 @@ import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.aggregate.AggregateMetric
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.BasalMetabolicRateRecord
 import androidx.health.connect.client.records.BloodGlucoseRecord
 import androidx.health.connect.client.records.BloodPressureRecord
 import androidx.health.connect.client.records.BodyFatRecord
+import androidx.health.connect.client.records.BodyTemperatureRecord
+import androidx.health.connect.client.records.BodyWaterMassRecord
+import androidx.health.connect.client.records.BoneMassRecord
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ElevationGainedRecord
 import androidx.health.connect.client.records.ExerciseRoute
 import androidx.health.connect.client.records.ExerciseRouteResult
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.FloorsClimbedRecord
 import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
+import androidx.health.connect.client.records.HeightRecord
+import androidx.health.connect.client.records.HydrationRecord
+import androidx.health.connect.client.records.LeanBodyMassRecord
+import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.RespiratoryRateRecord
+import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
+import androidx.health.connect.client.records.Vo2MaxRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.records.metadata.Device
@@ -32,7 +45,10 @@ import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Length
 import androidx.health.connect.client.units.Mass
 import androidx.health.connect.client.units.Percentage
+import androidx.health.connect.client.units.Power
 import androidx.health.connect.client.units.Pressure
+import androidx.health.connect.client.units.Temperature
+import androidx.health.connect.client.units.Volume
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -59,13 +75,28 @@ object HcPermissions {
             HeartRateRecord::class, ElevationGainedRecord::class,
         ),
         DataType.STEPS to listOf(StepsRecord::class),
+        DataType.DISTANCE to listOf(DistanceRecord::class),
+        DataType.ACTIVE_CALORIES to listOf(ActiveCaloriesBurnedRecord::class),
+        DataType.FLOORS to listOf(FloorsClimbedRecord::class),
         DataType.HEART_RATE to listOf(HeartRateRecord::class),
-        DataType.SLEEP to listOf(SleepSessionRecord::class),
-        DataType.WEIGHT to listOf(WeightRecord::class),
-        DataType.BODY_FAT to listOf(BodyFatRecord::class),
+        DataType.RESTING_HEART_RATE to listOf(RestingHeartRateRecord::class),
+        DataType.HRV to listOf(HeartRateVariabilityRmssdRecord::class),
+        DataType.VO2_MAX to listOf(Vo2MaxRecord::class),
+        DataType.RESPIRATORY_RATE to listOf(RespiratoryRateRecord::class),
+        DataType.BODY_TEMPERATURE to listOf(BodyTemperatureRecord::class),
         DataType.BLOOD_PRESSURE to listOf(BloodPressureRecord::class),
         DataType.OXYGEN to listOf(OxygenSaturationRecord::class),
         DataType.GLUCOSE to listOf(BloodGlucoseRecord::class),
+        DataType.SLEEP to listOf(SleepSessionRecord::class),
+        DataType.WEIGHT to listOf(WeightRecord::class),
+        DataType.BODY_FAT to listOf(BodyFatRecord::class),
+        DataType.LEAN_MASS to listOf(LeanBodyMassRecord::class),
+        DataType.BONE_MASS to listOf(BoneMassRecord::class),
+        DataType.BODY_WATER to listOf(BodyWaterMassRecord::class),
+        DataType.BMR to listOf(BasalMetabolicRateRecord::class),
+        DataType.HEIGHT to listOf(HeightRecord::class),
+        DataType.NUTRITION to listOf(NutritionRecord::class),
+        DataType.HYDRATION to listOf(HydrationRecord::class),
     )
 
     fun record(type: DataType) = RECORDS.getValue(type).first()
@@ -200,8 +231,85 @@ class HealthConnectWriter(context: Context) {
         fun off(s: Sample, t: Instant = s.start): ZoneOffset = s.offset ?: rules.getOffset(t)
         fun meta(id: String) = Metadata.manualEntry(clientRecordId = "${type.file}-$id", clientRecordVersion = version)
         fun at(s: Sample) = s.start.epochSecond.toString()
+        // Un intervallo senza durata (un bicchiere d'acqua, un pasto) dura un minuto
+        fun endOf(s: Sample): Instant = if (s.end.isAfter(s.start)) s.end else s.start.plusSeconds(60)
+
+        /** Misure in un istante con un solo valore, se il valore è nell'intervallo accettato da Health Connect. */
+        fun instant(ok: (Double) -> Boolean, make: (Sample, ZoneOffset, Metadata) -> Record) =
+            samples.filter { ok(it.value) }.map { make(it, off(it), meta(at(it))) }
+
+        /** Misure su un intervallo con un solo valore. */
+        fun interval(ok: (Double) -> Boolean, make: (Sample, Instant, Metadata) -> Record) =
+            samples.filter { ok(it.value) }.map { val end = endOf(it); make(it, end, meta("${at(it)}-${end.epochSecond}")) }
+
+        fun grams(v: Double) = v.takeIf { !it.isNaN() && it in 0.0..100_000.0 }?.let { Mass.grams(it) }
 
         val records: List<Record> = when (type) {
+            DataType.DISTANCE -> interval({ it > 0 && it <= 1_000_000 }) { s, end, m ->
+                DistanceRecord(
+                    startTime = s.start, startZoneOffset = off(s), endTime = end, endZoneOffset = off(s, end),
+                    distance = Length.meters(s.value), metadata = m,
+                )
+            }
+            DataType.ACTIVE_CALORIES -> interval({ it > 0 && it <= 1_000_000 }) { s, end, m ->
+                ActiveCaloriesBurnedRecord(
+                    startTime = s.start, startZoneOffset = off(s), endTime = end, endZoneOffset = off(s, end),
+                    energy = Energy.kilocalories(s.value), metadata = m,
+                )
+            }
+            DataType.FLOORS -> interval({ it > 0 && it <= 1_000_000 }) { s, end, m ->
+                FloorsClimbedRecord(
+                    startTime = s.start, startZoneOffset = off(s), endTime = end, endZoneOffset = off(s, end),
+                    floors = s.value, metadata = m,
+                )
+            }
+            DataType.HYDRATION -> interval({ it > 0 && it <= 100 }) { s, end, m ->
+                HydrationRecord(
+                    startTime = s.start, startZoneOffset = off(s), endTime = end, endZoneOffset = off(s, end),
+                    volume = Volume.liters(s.value), metadata = m,
+                )
+            }
+            DataType.NUTRITION -> samples.filter { s -> listOf(s.value, s.value2, s.value3, s.value4).any { !it.isNaN() } }.map { s ->
+                val end = endOf(s)
+                NutritionRecord(
+                    startTime = s.start, startZoneOffset = off(s), endTime = end, endZoneOffset = off(s, end),
+                    energy = s.value.takeIf { !it.isNaN() && it in 0.0..100_000.0 }?.let { Energy.kilocalories(it) },
+                    protein = grams(s.value2), totalFat = grams(s.value3), totalCarbohydrate = grams(s.value4),
+                    name = s.text?.take(200), mealType = s.stage.coerceIn(0, 4),
+                    metadata = meta("${at(s)}-${end.epochSecond}"),
+                )
+            }
+            DataType.RESTING_HEART_RATE -> instant({ it in 1.0..300.0 }) { s, o, m ->
+                RestingHeartRateRecord(time = s.start, zoneOffset = o, beatsPerMinute = s.value.toLong(), metadata = m)
+            }
+            DataType.HRV -> instant({ it in 1.0..200.0 }) { s, o, m ->
+                HeartRateVariabilityRmssdRecord(time = s.start, zoneOffset = o, heartRateVariabilityMillis = s.value, metadata = m)
+            }
+            DataType.VO2_MAX -> instant({ it > 0 && it <= 100 }) { s, o, m ->
+                Vo2MaxRecord(time = s.start, zoneOffset = o, vo2MillilitersPerMinuteKilogram = s.value, metadata = m)
+            }
+            DataType.RESPIRATORY_RATE -> instant({ it > 0 && it <= 1000 }) { s, o, m ->
+                RespiratoryRateRecord(time = s.start, zoneOffset = o, rate = s.value, metadata = m)
+            }
+            DataType.BODY_TEMPERATURE -> instant({ it in 0.0..100.0 }) { s, o, m ->
+                BodyTemperatureRecord(time = s.start, zoneOffset = o, temperature = Temperature.celsius(s.value), metadata = m)
+            }
+            DataType.LEAN_MASS -> instant({ it > 0 && it <= 1000 }) { s, o, m ->
+                LeanBodyMassRecord(time = s.start, zoneOffset = o, mass = Mass.kilograms(s.value), metadata = m)
+            }
+            DataType.BONE_MASS -> instant({ it > 0 && it <= 1000 }) { s, o, m ->
+                BoneMassRecord(time = s.start, zoneOffset = o, mass = Mass.kilograms(s.value), metadata = m)
+            }
+            DataType.BODY_WATER -> instant({ it > 0 && it <= 1000 }) { s, o, m ->
+                BodyWaterMassRecord(time = s.start, zoneOffset = o, mass = Mass.kilograms(s.value), metadata = m)
+            }
+            DataType.BMR -> instant({ it > 0 && it <= 10_000 }) { s, o, m ->
+                BasalMetabolicRateRecord(time = s.start, zoneOffset = o, basalMetabolicRate = Power.kilocaloriesPerDay(s.value), metadata = m)
+            }
+            // Nei file l'altezza è in centimetri
+            DataType.HEIGHT -> instant({ it > 0 && it <= 300 }) { s, o, m ->
+                HeightRecord(time = s.start, zoneOffset = o, height = Length.meters(s.value / 100), metadata = m)
+            }
             DataType.STEPS -> samples.filter { it.end.isAfter(it.start) && it.value >= 1 }.map {
                 StepsRecord(
                     startTime = it.start, startZoneOffset = off(it), endTime = it.end, endZoneOffset = off(it, it.end),
@@ -362,6 +470,44 @@ class HealthConnectReader(context: Context, private val granted: Set<String>) {
                 .map { Sample(it.time, it.time, it.zoneOffset, it.percentage.value) }
             DataType.GLUCOSE -> readAll(BloodGlucoseRecord::class, range, o).filterNot(::mine)
                 .map { Sample(it.time, it.time, it.zoneOffset, it.level.inMillimolesPerLiter) }
+            DataType.DISTANCE -> readAll(DistanceRecord::class, range, o).filterNot(::mine)
+                .map { Sample(it.startTime, it.endTime, it.startZoneOffset, it.distance.inMeters) }
+            DataType.ACTIVE_CALORIES -> readAll(ActiveCaloriesBurnedRecord::class, range, o).filterNot(::mine)
+                .map { Sample(it.startTime, it.endTime, it.startZoneOffset, it.energy.inKilocalories) }
+            DataType.FLOORS -> readAll(FloorsClimbedRecord::class, range, o).filterNot(::mine)
+                .map { Sample(it.startTime, it.endTime, it.startZoneOffset, it.floors) }
+            DataType.HYDRATION -> readAll(HydrationRecord::class, range, o).filterNot(::mine)
+                .map { Sample(it.startTime, it.endTime, it.startZoneOffset, it.volume.inLiters) }
+            DataType.NUTRITION -> readAll(NutritionRecord::class, range, o).filterNot(::mine).map {
+                Sample(
+                    it.startTime, it.endTime, it.startZoneOffset,
+                    value = it.energy?.inKilocalories ?: Double.NaN,
+                    value2 = it.protein?.inGrams ?: Double.NaN,
+                    value3 = it.totalFat?.inGrams ?: Double.NaN,
+                    value4 = it.totalCarbohydrate?.inGrams ?: Double.NaN,
+                    stage = it.mealType, text = it.name,
+                )
+            }
+            DataType.RESTING_HEART_RATE -> readAll(RestingHeartRateRecord::class, range, o).filterNot(::mine)
+                .map { Sample(it.time, it.time, it.zoneOffset, it.beatsPerMinute.toDouble()) }
+            DataType.HRV -> readAll(HeartRateVariabilityRmssdRecord::class, range, o).filterNot(::mine)
+                .map { Sample(it.time, it.time, it.zoneOffset, it.heartRateVariabilityMillis) }
+            DataType.VO2_MAX -> readAll(Vo2MaxRecord::class, range, o).filterNot(::mine)
+                .map { Sample(it.time, it.time, it.zoneOffset, it.vo2MillilitersPerMinuteKilogram) }
+            DataType.RESPIRATORY_RATE -> readAll(RespiratoryRateRecord::class, range, o).filterNot(::mine)
+                .map { Sample(it.time, it.time, it.zoneOffset, it.rate) }
+            DataType.BODY_TEMPERATURE -> readAll(BodyTemperatureRecord::class, range, o).filterNot(::mine)
+                .map { Sample(it.time, it.time, it.zoneOffset, it.temperature.inCelsius) }
+            DataType.LEAN_MASS -> readAll(LeanBodyMassRecord::class, range, o).filterNot(::mine)
+                .map { Sample(it.time, it.time, it.zoneOffset, it.mass.inKilograms) }
+            DataType.BONE_MASS -> readAll(BoneMassRecord::class, range, o).filterNot(::mine)
+                .map { Sample(it.time, it.time, it.zoneOffset, it.mass.inKilograms) }
+            DataType.BODY_WATER -> readAll(BodyWaterMassRecord::class, range, o).filterNot(::mine)
+                .map { Sample(it.time, it.time, it.zoneOffset, it.mass.inKilograms) }
+            DataType.BMR -> readAll(BasalMetabolicRateRecord::class, range, o).filterNot(::mine)
+                .map { Sample(it.time, it.time, it.zoneOffset, it.basalMetabolicRate.inKilocaloriesPerDay) }
+            DataType.HEIGHT -> readAll(HeightRecord::class, range, o).filterNot(::mine)
+                .map { Sample(it.time, it.time, it.zoneOffset, it.height.inMeters * 100) }
             DataType.WORKOUTS -> emptyList()
         }
         return list.sortedWith(compareBy({ it.start }, { it.stage }))
@@ -377,12 +523,13 @@ class HealthConnectReader(context: Context, private val granted: Set<String>) {
         val to = samples.maxOf { it.end }.plusSeconds(60)
         val existing = samples(type, from, to, null)
         if (existing.isEmpty()) return samples
-        return when (type) {
-            DataType.STEPS -> {
+        return when {
+            // Passi, distanza, acqua, pasti…: si scarta ciò che si sovrappone a un periodo già coperto
+            type.shape == Shape.INTERVAL || type.shape == Shape.NUTRITION -> {
                 val taken = Spans(existing)
                 samples.filter { !taken.overlaps(it) }
             }
-            DataType.SLEEP -> {
+            type == DataType.SLEEP -> {
                 val taken = Spans(existing.filter { it.stage == Sample.SESSION })
                 val sessions = samples.filter { it.stage == Sample.SESSION }
                 if (sessions.isEmpty()) samples.filter { !taken.overlaps(it) }
@@ -512,13 +659,28 @@ class HealthConnectReader(context: Context, private val granted: Set<String>) {
     private fun start(r: Record): Instant? = when (r) {
         is ExerciseSessionRecord -> r.startTime
         is StepsRecord -> r.startTime
+        is DistanceRecord -> r.startTime
+        is ActiveCaloriesBurnedRecord -> r.startTime
+        is FloorsClimbedRecord -> r.startTime
         is HeartRateRecord -> r.startTime
         is SleepSessionRecord -> r.startTime
-        is WeightRecord -> r.time
-        is BodyFatRecord -> r.time
+        is NutritionRecord -> r.startTime
+        is HydrationRecord -> r.startTime
+        is RestingHeartRateRecord -> r.time
+        is HeartRateVariabilityRmssdRecord -> r.time
+        is Vo2MaxRecord -> r.time
+        is RespiratoryRateRecord -> r.time
+        is BodyTemperatureRecord -> r.time
         is BloodPressureRecord -> r.time
         is OxygenSaturationRecord -> r.time
         is BloodGlucoseRecord -> r.time
+        is WeightRecord -> r.time
+        is BodyFatRecord -> r.time
+        is LeanBodyMassRecord -> r.time
+        is BoneMassRecord -> r.time
+        is BodyWaterMassRecord -> r.time
+        is BasalMetabolicRateRecord -> r.time
+        is HeightRecord -> r.time
         else -> null
     }
 

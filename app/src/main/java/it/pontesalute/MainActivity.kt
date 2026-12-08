@@ -448,7 +448,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun describe(job: SyncJob): String {
-        val types = job.types.sortedBy { it.ordinal }.joinToString(", ") { it.label.lowercase() }
+        val possible = job.source?.let { Apps.types(it) } ?: DataType.entries.toSet()
+        val types = when {
+            job.types.size > 1 && job.types.containsAll(possible) -> "tutti (${job.types.size} tipi)"
+            job.types.size > 6 -> job.types.sortedBy { it.ordinal }.take(5).joinToString(", ") { it.label.lowercase() } +
+                " e altri ${job.types.size - 5}"
+            else -> job.types.sortedBy { it.ordinal }.joinToString(", ") { it.label.lowercase() }
+        }
         val from = job.fromDay?.let { "dal ${fmtDay(it)}" } ?: "da tutto lo storico"
         val until = job.untilDay?.let { " al ${fmtDay(it)}" } ?: ""
         val auto = if (job.auto) " · i nuovi in automatico ogni ora" else ""
@@ -507,6 +513,10 @@ class MainActivity : ComponentActivity() {
                         TextButton(onClick = { job = job.copy(types = emptySet()) }) { Text("Niente") }
                     }
                     DataType.entries.forEach { t ->
+                        if (t == DataType.entries.first { it.group == t.group }) Text(
+                            t.group.label, fontWeight = FontWeight.Medium, fontSize = 13.sp,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
                         val fromSource = src == null || t in Apps.types(src)
                         val toDest = job.destinations.isEmpty() || job.destinations.any { t in Apps.types(it) }
                         val note = when {

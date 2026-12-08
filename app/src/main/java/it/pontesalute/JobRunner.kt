@@ -198,6 +198,7 @@ object JobRunner {
             val n = payload.samples.count { payload.type != DataType.SLEEP || it.stage == Sample.SESSION }
             val unit = when {
                 payload.type == DataType.SLEEP -> if (n == 1) "notte" else "notti"
+                payload.type == DataType.NUTRITION -> if (n == 1) "pasto" else "pasti"
                 else -> if (n == 1) "valore" else "valori"
             }
             "${item.name} ($n $unit)"

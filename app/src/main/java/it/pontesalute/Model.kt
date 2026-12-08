@@ -86,23 +86,59 @@ enum class Sport(val label: String, val strava: String, val hc: Int, val tcx: St
     }
 }
 
+/** Gruppi in cui si mostrano i tipi di dati. */
+enum class Group(val label: String) {
+    ACTIVITY("Attività"),
+    VITALS("Parametri vitali"),
+    SLEEP("Sonno"),
+    BODY("Corpo"),
+    FOOD("Alimentazione"),
+}
+
+/**
+ * Forma delle misure di un tipo: un istante con un valore (peso, battito…), un intervallo con un
+ * valore (passi, acqua bevuta…), il sonno con le fasi, un pasto con calorie e macronutrienti.
+ */
+enum class Shape { WORKOUT, INSTANT, INTERVAL, SLEEP, NUTRITION }
+
 /** Tipi di dati che si possono sincronizzare. [file] è il nome usato per i file CSV. */
-enum class DataType(val label: String, val file: String, val alias: String) {
-    WORKOUTS("Allenamenti", "allenamenti", "workouts"),
-    STEPS("Passi", "passi", "steps"),
-    HEART_RATE("Frequenza cardiaca", "battito", "heart_rate"),
-    SLEEP("Sonno", "sonno", "sleep"),
-    WEIGHT("Peso", "peso", "weight"),
-    BODY_FAT("Grasso corporeo", "grasso_corporeo", "body_fat"),
-    BLOOD_PRESSURE("Pressione sanguigna", "pressione", "blood_pressure"),
-    OXYGEN("Ossigeno nel sangue", "ossigeno", "oxygen"),
-    GLUCOSE("Glicemia", "glicemia", "glucose");
+enum class DataType(val label: String, val file: String, val alias: String, val group: Group, val shape: Shape) {
+    WORKOUTS("Allenamenti", "allenamenti", "workouts", Group.ACTIVITY, Shape.WORKOUT),
+    STEPS("Passi", "passi", "steps", Group.ACTIVITY, Shape.INTERVAL),
+    DISTANCE("Distanza", "distanza", "distance", Group.ACTIVITY, Shape.INTERVAL),
+    ACTIVE_CALORIES("Calorie attive", "calorie_attive", "active_calories", Group.ACTIVITY, Shape.INTERVAL),
+    FLOORS("Piani saliti", "piani", "floors", Group.ACTIVITY, Shape.INTERVAL),
+    HEART_RATE("Frequenza cardiaca", "battito", "heart_rate", Group.VITALS, Shape.INSTANT),
+    RESTING_HEART_RATE("Battito a riposo", "battito_a_riposo", "resting_heart_rate", Group.VITALS, Shape.INSTANT),
+    HRV("Variabilità cardiaca (HRV)", "hrv", "heart_rate_variability", Group.VITALS, Shape.INSTANT),
+    VO2_MAX("VO2 max", "vo2max", "vo2_max", Group.VITALS, Shape.INSTANT),
+    RESPIRATORY_RATE("Frequenza respiratoria", "respirazione", "respiratory_rate", Group.VITALS, Shape.INSTANT),
+    BODY_TEMPERATURE("Temperatura corporea", "temperatura", "body_temperature", Group.VITALS, Shape.INSTANT),
+    BLOOD_PRESSURE("Pressione sanguigna", "pressione", "blood_pressure", Group.VITALS, Shape.INSTANT),
+    OXYGEN("Ossigeno nel sangue", "ossigeno", "oxygen", Group.VITALS, Shape.INSTANT),
+    GLUCOSE("Glicemia", "glicemia", "glucose", Group.VITALS, Shape.INSTANT),
+    SLEEP("Sonno", "sonno", "sleep", Group.SLEEP, Shape.SLEEP),
+    WEIGHT("Peso", "peso", "weight", Group.BODY, Shape.INSTANT),
+    BODY_FAT("Grasso corporeo", "grasso_corporeo", "body_fat", Group.BODY, Shape.INSTANT),
+    LEAN_MASS("Massa magra", "massa_magra", "lean_mass", Group.BODY, Shape.INSTANT),
+    BONE_MASS("Massa ossea", "massa_ossea", "bone_mass", Group.BODY, Shape.INSTANT),
+    BODY_WATER("Acqua corporea", "acqua_corporea", "body_water", Group.BODY, Shape.INSTANT),
+    BMR("Metabolismo basale", "metabolismo_basale", "basal_metabolic_rate", Group.BODY, Shape.INSTANT),
+    HEIGHT("Altezza", "altezza", "height", Group.BODY, Shape.INSTANT),
+    NUTRITION("Pasti e calorie", "alimentazione", "nutrition", Group.FOOD, Shape.NUTRITION),
+    HYDRATION("Acqua bevuta", "idratazione", "hydration", Group.FOOD, Shape.INTERVAL);
 
     companion object {
-        /** Tipo di dati di un file CSV dal suo nome (es. "passi_2026-11.csv"). */
+        /**
+         * Tipo di dati di un file CSV dal suo nome (es. "passi_2026-11.csv"). Vince il nome più lungo:
+         * "battito_a_riposo_….csv" è battito a riposo, non battito.
+         */
         fun fromFileName(name: String): DataType? {
             val n = name.lowercase()
-            return entries.firstOrNull { it != WORKOUTS && (n.startsWith(it.file) || n.startsWith(it.alias)) }
+            return entries.filter { it != WORKOUTS }
+                .flatMap { listOf(it.file to it, it.alias to it) }
+                .filter { n.startsWith(it.first) }
+                .maxByOrNull { it.first.length }?.second
         }
     }
 }
@@ -135,6 +171,8 @@ data class RoutePoint(val t: Int, val lat: Double, val lng: Double, val alt: Dou
 /**
  * Una misura: passi in un intervallo, un battito, un peso, una pressione (value = sistolica,
  * value2 = diastolica)… Per il sonno c'è una riga per la sessione ([stage] = [SESSION]) e una per fase.
+ * Per un pasto: value = kcal, value2 = proteine, value3 = grassi, value4 = carboidrati (in grammi,
+ * NaN se mancano), [stage] = tipo di pasto, [text] = nome.
  */
 data class Sample(
     val start: Instant,
@@ -143,6 +181,9 @@ data class Sample(
     val value: Double = 0.0,
     val value2: Double = 0.0,
     val stage: Int = SESSION,
+    val value3: Double = 0.0,
+    val value4: Double = 0.0,
+    val text: String? = null,
 ) {
     companion object {
         const val SESSION = -1
