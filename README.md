@@ -149,6 +149,20 @@ impostate si perdono.
 
 ### 3. Strava (solo se lo usi)
 
+**Senza chiavi e senza abbonamenti (consigliato).** L'app Strava per Android scrive in Health
+Connect gli allenamenti con GPS (durata, distanza, calorie). Collegala a Health Connect dalle sue
+impostazioni, poi crea una sincronizzazione con **Strava (app)** come sorgente: Sync-Health legge
+da Health Connect. Vale anche per le app **Oura**, **Polar Flow** e **Withings**, che scrivono in
+Health Connect i loro dati. In **App collegate** compare "Collegato tramite Health Connect".
+
+Limiti di questa strada: si leggono solo i dati che l'app scrive in Health Connect (per Strava
+niente percorso né battito, e solo dal collegamento in poi), e non si possono caricare attività su
+Strava.
+
+**Con le chiavi API.** Per leggere dal tuo account tutto lo storico e caricare attività su Strava
+servono le chiavi API, che dal 2026 Strava dà solo a chi ha l'abbonamento. Nella pagina di Strava
+dell'app tocca **Accesso con le chiavi API** e segui questi passi:
+
 Tutti gli accessi avvengono nel **browser predefinito del telefono** (Chrome, Samsung Internet,
 Firefox…), dove puoi essere già collegato e dove funziona anche "Accedi con Google". L'app non
 vede mai la tua password.

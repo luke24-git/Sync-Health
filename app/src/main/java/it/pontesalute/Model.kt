@@ -284,6 +284,21 @@ data class AppRef(val kind: Kind, val pkg: String? = null) {
 object Apps {
     const val SAMSUNG_HEALTH = "com.sec.android.app.shealth"
     const val ZEPP = "com.huami.watch.hmwatchmanager"
+    const val STRAVA_APP = "com.strava"
+    const val OURA_APP = "com.ouraring.oura"
+    const val POLAR_APP = "fi.polar.polarflow"
+    const val WITHINGS_APP = "com.withings.wiscale2"
+
+    /**
+     * App che scrivono da sole in Health Connect: si leggono da lì senza chiavi né abbonamenti,
+     * basta collegarle a Health Connect dalle loro impostazioni. Pacchetto → cosa scrivono.
+     */
+    val VIA_HEALTH_CONNECT = mapOf(
+        STRAVA_APP to "allenamenti con GPS (durata, distanza, calorie)",
+        OURA_APP to "sonno, battito, passi, allenamenti…",
+        POLAR_APP to "allenamenti, battito, sonno…",
+        WITHINGS_APP to "peso, composizione corporea, pressione, passi…",
+    )
 
     private val names = mapOf(
         SAMSUNG_HEALTH to "Samsung Health",
@@ -292,11 +307,11 @@ object Apps {
         "com.google.android.apps.fitness" to "Google Fit",
         "com.fitbit.FitbitMobile" to "Fitbit",
         "com.garmin.android.apps.connectmobile" to "Garmin Connect",
-        "com.strava" to "App Strava",
-        "fi.polar.polarflow" to "Polar Flow",
+        STRAVA_APP to "Strava (app)",
+        POLAR_APP to "Polar Flow (app)",
         "com.stt.android.suunto" to "Suunto",
-        "com.ouraring.oura" to "Oura",
-        "com.withings.wiscale2" to "Withings",
+        OURA_APP to "Oura (app)",
+        WITHINGS_APP to "Withings (app)",
         "com.mi.health" to "Mi Fitness",
         "com.huawei.health" to "Huawei Health",
         "com.myfitnesspal.android" to "MyFitnessPal",

@@ -322,17 +322,23 @@ class MainActivity : ComponentActivity() {
     /** Sorgenti tra cui scegliere, in ordine alfabetico: le app di Health Connect, Strava e i file. */
     private fun sourceOptions(): List<SourceOption> {
         val found = hcApps.orEmpty()
-        val hc = (found.keys + Apps.SAMSUNG_HEALTH + Apps.ZEPP).map { pkg ->
+        val hc = (found.keys + Apps.SAMSUNG_HEALTH + Apps.ZEPP + Apps.VIA_HEALTH_CONNECT.keys).map { pkg ->
             val types = found[pkg]
+            val free = Apps.VIA_HEALTH_CONNECT[pkg]?.let { " · senza chiavi né abbonamenti" } ?: ""
             val note = when {
-                types != null -> "tramite Health Connect · " + types.sortedBy { it.ordinal }.joinToString(", ") { it.label.lowercase() }
+                types != null -> "tramite Health Connect$free · " + types.sortedBy { it.ordinal }.joinToString(", ") { it.label.lowercase() }
+                Apps.VIA_HEALTH_CONNECT[pkg] != null ->
+                    "tramite Health Connect$free · ${Apps.VIA_HEALTH_CONNECT[pkg]}. Collegala a Health Connect dalle sue impostazioni"
                 hcApps == null -> "tramite Health Connect"
                 else -> "tramite Health Connect · nessun dato trovato: collegala a Health Connect dalle sue impostazioni"
             }
             SourceOption(AppRef(Kind.HEALTH_CONNECT, pkg), Apps.name(pkg), note)
         }
         val others = listOf(
-            SourceOption(AppRef.STRAVA, "Strava", "allenamenti, dal tuo account Strava"),
+            SourceOption(
+                AppRef.STRAVA, "Strava (account)",
+                "allenamenti dal tuo account, anche quelli vecchi; servono le chiavi API, che Strava dà solo con l'abbonamento",
+            ),
             SourceOption(AppRef.INTERVALS, "Intervals.icu", "allenamenti e valori giornalieri (peso, HRV, battito a riposo…)"),
             SourceOption(AppRef(Kind.OURA), "Oura", "dall'account Oura: sonno, battito, HRV, passi, allenamenti…"),
             SourceOption(AppRef(Kind.POLAR), "Polar Flow", "allenamenti degli ultimi 30 giorni, dall'account Polar"),
@@ -506,9 +512,20 @@ class MainActivity : ComponentActivity() {
             HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> "Da installare"
             else -> "Non disponibile su questo telefono"
         }
-        "STRAVA" -> if (ui.connected) "Collegato" + (ui.athlete?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "") else "Non collegato"
+        "STRAVA" -> when {
+            ui.connected -> "Collegato" + (ui.athlete?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
+            hcApps?.containsKey(Apps.STRAVA_APP) == true -> "Collegato tramite Health Connect"
+            else -> "Non collegato"
+        }
         "INTERVALS" -> if (prefs.intervalsKey != null) "Collegato" else "Non collegato"
-        else -> if (CloudAuth(prefs, Cloud.valueOf(s)).connected) "Collegato" else "Non collegato"
+        else -> {
+            val app = mapOf("OURA" to Apps.OURA_APP, "POLAR" to Apps.POLAR_APP, "WITHINGS" to Apps.WITHINGS_APP)[s]
+            when {
+                CloudAuth(prefs, Cloud.valueOf(s)).connected -> "Collegato"
+                hcApps?.containsKey(app) == true -> "Collegato tramite Health Connect"
+                else -> "Non collegato"
+            }
+        }
     }
 
     @Composable
@@ -599,14 +616,20 @@ class MainActivity : ComponentActivity() {
                     Button(onClick = { openInBrowser(StravaApi(prefs).authorizeUri()) }) { Text("Accedi con Strava") }
                 }
                 else -> {
-                    Text(
-                        "Serve solo se usi Strava come sorgente o destinazione. Tutto avviene nel browser del " +
-                            "telefono: accedi a Strava e apri la tua app API (se non ce l'hai, creala gratis, con " +
-                            "Authorization Callback Domain: localhost). Copia Client ID e poi Client Secret: " +
-                            "tornando qui, l'app li incolla da sola.",
+                    FreeWay(Apps.STRAVA_APP, "Strava")
+                    var keys by remember { mutableStateOf(prefs.clientId.isNotBlank()) }
+                    HorizontalDivider(color = Line)
+                    TextButton(onClick = { keys = !keys }) {
+                        Text(if (keys) "Nascondi l'accesso con le chiavi API" else "Accesso con le chiavi API (serve l'abbonamento Strava)")
+                    }
+                    if (keys) Text(
+                        "Con le chiavi API Sync-Health legge dal tuo account anche gli allenamenti vecchi e può caricarne " +
+                            "di nuovi su Strava. Dal 2026 Strava dà le chiavi solo agli abbonati. Accedi a Strava nel " +
+                            "browser e apri la tua app API (Authorization Callback Domain: localhost). Copia Client ID " +
+                            "e poi Client Secret: tornando qui, l'app li incolla da sola.",
                         fontSize = 13.sp,
                     )
-                    KeysForm("STRAVA", "Strava", "https://www.strava.com/settings/api", prefs.clientId, prefs.clientSecret) { id, secret ->
+                    if (keys) KeysForm("STRAVA", "Strava", "https://www.strava.com/settings/api", prefs.clientId, prefs.clientSecret) { id, secret ->
                         prefs.clientId = id
                         prefs.clientSecret = secret
                         openInBrowser(StravaApi(prefs).authorizeUri())
@@ -672,6 +695,63 @@ class MainActivity : ComponentActivity() {
                 Text("Accedi con il tuo account ${cloud.label}, nel browser del telefono.", fontSize = 13.sp)
                 Button(enabled = !connecting, onClick = { openInBrowser(auth.authorizeUri()) }) { Text("Accedi con ${cloud.label}") }
             } else {
+                FreeWay(
+                    when (cloud) {
+                        Cloud.OURA -> Apps.OURA_APP
+                        Cloud.POLAR -> Apps.POLAR_APP
+                        Cloud.WITHINGS -> Apps.WITHINGS_APP
+                    },
+                    cloud.label,
+                )
+                var keys by remember { mutableStateOf(auth.clientId.isNotBlank()) }
+                HorizontalDivider(color = Line)
+                TextButton(onClick = { keys = !keys }) {
+                    Text(if (keys) "Nascondi l'accesso con le chiavi" else "Accesso diretto all'account (con le chiavi sviluppatore)")
+                }
+                if (keys) CloudKeys(cloud, auth)
+            }
+        }
+    }
+
+    /**
+     * La strada senza chiavi: l'app del servizio scrive in Health Connect e Sync-Health legge da lì.
+     * Mostra se l'app è già collegata (ci sono suoi dati) e come collegarla.
+     */
+    @Composable
+    private fun FreeWay(pkg: String, label: String) {
+        val types = hcApps?.get(pkg)
+        Text("Senza chiavi e senza abbonamenti", fontWeight = FontWeight.Medium, fontSize = 16.sp)
+        if (types != null) {
+            Text(
+                "L'app ${Apps.name(pkg)} scrive già in Health Connect: " +
+                    types.sortedBy { it.ordinal }.joinToString(", ") { it.label.lowercase() } +
+                    ". Crea una sincronizzazione con «${Apps.name(pkg)}» come sorgente.",
+                fontSize = 14.sp, color = MaterialTheme.colorScheme.primary,
+            )
+        } else {
+            Text(
+                "Installa l'app $label e collegala a Health Connect dalle sue impostazioni: scrive lì " +
+                    "${Apps.VIA_HEALTH_CONNECT[pkg]}. Poi crea una sincronizzazione con «${Apps.name(pkg)}» come " +
+                    "sorgente: Sync-Health legge da Health Connect, senza chiavi.",
+                fontSize = 14.sp,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val launch = packageManager.getLaunchIntentForPackage(pkg)
+            if (launch != null) OutlinedButton(onClick = { startActivity(launch) }) { Text("Apri l'app $label") }
+            else OutlinedButton(onClick = {
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg"))) }
+            }) { Text("Installa $label") }
+            OutlinedButton(onClick = {
+                runCatching { startActivity(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)) }
+            }) { Text("Health Connect") }
+        }
+    }
+
+    @Composable
+    private fun CloudKeys(cloud: Cloud, auth: CloudAuth) {
+        run {
+            run {
                 val clipboard = LocalClipboardManager.current
                 Text(
                     "Serve solo se usi ${cloud.label} come sorgente. Tutto avviene nel browser del telefono: " +

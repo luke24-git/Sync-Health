@@ -65,6 +65,11 @@
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
         <package android:name="com.sec.android.app.shealth" />
+        <!-- App che scrivono in Health Connect, da aprire dalla loro pagina -->
+        <package android:name="com.strava" />
+        <package android:name="com.ouraring.oura" />
+        <package android:name="fi.polar.polarflow" />
+        <package android:name="com.withings.wiscale2" />
         <!-- Le app collegate a Health Connect, per mostrarne il nome -->
         <intent>
             <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
