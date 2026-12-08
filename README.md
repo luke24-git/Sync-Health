@@ -30,6 +30,9 @@ Per ogni sincronizzazione scegli cosa copiare (oppure **Tutto**):
 | Le app che scrivono in Health Connect: Samsung Health, Zepp, Fitbit, Google Fit e le altre presenti sul telefono | tutti quelli che l'app ha scritto | Health Connect |
 | Strava | allenamenti | API di Strava, gratis con una tua app API |
 | Intervals.icu | allenamenti; passi, battito a riposo, HRV, VO2 max, respirazione, pressione, ossigeno, glicemia, peso, grasso corporeo (un valore al giorno) | API di Intervals.icu, con la tua chiave API |
+| Oura | allenamenti (con il battito), passi, frequenza cardiaca, sonno con le fasi, HRV, battito a riposo, ossigeno, VO2 max | API di Oura, con una tua app sviluppatore |
+| Polar Flow | allenamenti degli ultimi 30 giorni, con il file FIT | API Polar AccessLink, con una tua app sviluppatore |
+| Withings | peso, grasso corporeo, massa magra, massa ossea, acqua corporea, pressione, battito, ossigeno, temperatura, altezza, VO2 max | API di Withings, con una tua app sviluppatore |
 | File | allenamenti GPX, TCX, FIT (anche .gz) e altri dati in CSV | una cartella del telefono, con le sottocartelle |
 
 L'app elenca da sola le app che hanno scritto dati in Health Connect sul telefono, con i dati di
@@ -43,6 +46,8 @@ ciascuna.
 | File | tutti | per ogni allenamento un file TCX, GPX o FIT (scegli tu, anche più di uno); un CSV per tipo di dati e mese |
 
 - **Zepp** compare tra le destinazioni ma non si può scegliere: Zepp non accetta dati da altre app.
+- **Oura, Polar e Withings** sono solo sorgenti: le loro API permettono di leggere i dati ma non
+  di scriverne.
 - **Da un'app di Health Connect a Samsung Health** non serve copiare nulla: i dati sono già in Health
   Connect e Samsung Health li legge da lì. Basta collegare le due app a Health Connect (vedi sotto).
   Per lo stesso motivo non si può scegliere Strava → Strava, Intervals.icu → Intervals.icu né File →
@@ -58,7 +63,8 @@ corporeo, pressione, ossigeno e glicemia, in entrambe le direzioni.
 ## Come si usa
 
 1. Premi **+ Nuova sincronizzazione** e scegli:
-   1. **Da dove leggere**: un'app, Strava, Intervals.icu o una cartella di file.
+   1. **Da dove leggere**: un'app, Strava, Intervals.icu, Oura, Polar, Withings o una cartella di
+      file.
    2. **Dove scrivere**: una o più destinazioni. Per **File** scegli anche i formati degli
       allenamenti: TCX, GPX, FIT.
    3. **Cosa sincronizzare**: i tipi di dati, divisi per gruppo (pulsanti **Tutto** e **Niente**
@@ -157,6 +163,28 @@ L'app API resta tua: funziona con il tuo account e non serve chiedere approvazio
    controlla subito che la chiave funzioni.
 
 La chiave resta sul telefono, nelle preferenze private dell'app.
+
+### 5. Oura, Polar, Withings (solo se li usi)
+
+Come per Strava, crei gratis una tua app sviluppatore sul sito del servizio e l'account resta tuo:
+
+| Servizio | Dove si crea l'app sviluppatore | Note |
+|---|---|---|
+| Oura | <https://cloud.ouraring.com/oauth/applications> | |
+| Polar | <https://admin.polaraccesslink.com> | serve l'account Polar Flow |
+| Withings | <https://developer.withings.com/dashboard> | scegli un'app per il "Public API" |
+
+1. Nell'app sviluppatore, come indirizzo di ritorno (redirect URI o callback URL) scrivi
+   esattamente `https://luke24-git.github.io/Sync-Health/oauth/`. Nell'app Sync-Health c'è il
+   pulsante **Copia**.
+2. Copia **Client ID** e **Client Secret** nella sezione del servizio e premi **Collega**.
+3. Accedi al tuo account nel browser e consenti l'accesso: la pagina di ritorno riapre Sync-Health,
+   che completa il collegamento.
+
+La pagina di ritorno è nella cartella `docs/oauth` di questa repository, pubblicata con GitHub
+Pages. Non salva niente: passa all'app il codice che il servizio ha appena dato, che da solo non
+basta per accedere ai dati (serve anche il Client Secret, che resta sul telefono). Va aperta sul
+telefono dove è installata l'app.
 
 ## Provala sul PC con l'emulatore
 
@@ -280,10 +308,15 @@ I file CSV che l'app salva hanno questo stesso formato, quindi si possono anche 
   l'ultimo valore per peso, grasso corporeo, VO2 max e pressione, la media per gli altri. Da
   Intervals.icu legge le attività che hanno un file e, se scegli tutto lo storico, i valori
   giornalieri degli ultimi due anni.
+- **Polar** rende disponibili tramite API solo gli allenamenti caricati su Flow negli ultimi 30
+  giorni, e solo da quando hai collegato l'account. Conviene impostare la sincronizzazione in
+  automatico. Per lo storico più vecchio esporta i file da Polar Flow e usa la sorgente **File**.
+- **Oura e Withings**: se scegli tutto lo storico, i valori giornalieri vengono letti dagli ultimi
+  tre anni. Per andare più indietro imposta la data **Dal**.
 - **GPX** contiene solo il percorso: per gli allenamenti senza GPS il file GPX non viene creato
   (TCX e FIT sì).
-- **Uso personale**: Client ID e Client Secret di Strava e la chiave di Intervals.icu restano sul
-  telefono, nelle preferenze private dell'app.
+- **Uso personale**: Client ID e Client Secret dei servizi, i loro token e la chiave di
+  Intervals.icu restano sul telefono, nelle preferenze private dell'app.
 
 ## Togliere quello che è stato copiato
 
@@ -312,3 +345,4 @@ Nella repository:
 - `app`: il codice dell'app, in Kotlin
 - `esempi`: i file di esempio
 - `emulatore`: lo script per provare l'app nell'emulatore sul PC
+- `docs/oauth`: la pagina di ritorno per i collegamenti con Oura, Polar e Withings
