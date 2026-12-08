@@ -40,6 +40,14 @@ class Prefs(context: Context) {
         .remove("access_token").remove("refresh_token").remove("expires_at").remove("athlete").remove("strava_scope")
         .apply()
 
+    // --- Intervals.icu ---
+    var intervalsKey: String?
+        get() = p.getString("intervals_key", null)
+        set(v) = p.edit().putString("intervals_key", v?.trim()).apply()
+    var intervalsName: String?
+        get() = p.getString("intervals_name", null)
+        set(v) = p.edit().putString("intervals_name", v).apply()
+
     // --- Sincronizzazioni ---
     val jobs: List<SyncJob>
         get() {

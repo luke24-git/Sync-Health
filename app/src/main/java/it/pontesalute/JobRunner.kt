@@ -28,6 +28,7 @@ object JobRunner {
 
     private fun usesHc(job: SyncJob) = job.source?.kind == Kind.HEALTH_CONNECT || AppRef.HEALTH_CONNECT in job.destinations
     private fun usesStrava(job: SyncJob) = job.source?.kind == Kind.STRAVA || AppRef.STRAVA in job.destinations
+    private fun usesIntervals(job: SyncJob) = job.source?.kind == Kind.INTERVALS || AppRef.INTERVALS in job.destinations
 
     /** Cosa manca per poter eseguire la sincronizzazione (null = si può). */
     fun requirement(context: Context, prefs: Prefs, job: SyncJob, granted: Set<String>): String? {
@@ -35,6 +36,7 @@ object JobRunner {
         val src = job.source!!
         return when {
             usesStrava(job) && !prefs.isConnected -> "Collega Strava"
+            usesIntervals(job) && prefs.intervalsKey == null -> "Collega Intervals.icu"
             AppRef.STRAVA in job.destinations && !prefs.canUploadToStrava ->
                 "Ricollega Strava consentendo il caricamento delle attività"
             usesHc(job) && HcPermissions.sdkStatus(context) != HealthConnectClient.SDK_AVAILABLE -> "Health Connect non disponibile"
@@ -75,8 +77,10 @@ object JobRunner {
         val src = job.source!!
         val api = StravaApi(prefs)
         val reader by lazy { HealthConnectReader(context, granted) }
+        val icu by lazy { IntervalsApi(prefs.intervalsKey.orEmpty()) }
         val source: Source = when (src.kind) {
             Kind.STRAVA -> StravaSource(api)
+            Kind.INTERVALS -> IntervalsSource(icu)
             Kind.HEALTH_CONNECT -> HealthConnectSource(reader, src.pkg!!, job.sourceLabel)
             Kind.FILES -> FileSource(context, Uri.parse(job.importFolder!!))
         }
@@ -84,6 +88,7 @@ object JobRunner {
             when (it.kind) {
                 Kind.HEALTH_CONNECT -> HealthConnectDestination(HealthConnectWriter(context), reader, granted)
                 Kind.STRAVA -> StravaDestination(api)
+                Kind.INTERVALS -> IntervalsDestination(icu)
                 Kind.FILES -> FileDestination(context, Uri.parse(job.exportFolder!!), job.formats)
             }
         }
@@ -190,6 +195,8 @@ object JobRunner {
             return result("Health Connect: ${e.message}", retry = true)
         } catch (e: StravaException) {
             return result(e.message, retry = e.code >= 500)
+        } catch (e: IntervalsException) {
+            return result(e.message, retry = e.code >= 500 || e.code == 429)
         } catch (e: IOException) {
             return result("Problema di rete: ${e.message}", retry = true)
         } catch (e: Exception) {
@@ -221,6 +228,7 @@ object JobRunner {
         is IllegalArgumentException, is JSONException, is DateTimeException, is ClassCastException, is ArithmeticException ->
             e.message ?: e.javaClass.simpleName
         is StravaException -> if (e.code in 400..499 && e.code != 401) e.message else null
+        is IntervalsException -> if (e.code in 400..499 && e.code !in setOf(401, 403, 429)) e.message else null
         else -> null
     }
 }

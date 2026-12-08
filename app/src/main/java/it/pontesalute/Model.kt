@@ -260,7 +260,7 @@ sealed interface Payload {
 }
 
 /** Come si raggiunge un'app. */
-enum class Kind { HEALTH_CONNECT, STRAVA, FILES }
+enum class Kind { HEALTH_CONNECT, STRAVA, INTERVALS, FILES }
 
 /**
  * Un'app sorgente o destinazione. Come sorgente Health Connect ha [pkg]: l'app che ha scritto i dati
@@ -274,6 +274,7 @@ data class AppRef(val kind: Kind, val pkg: String? = null) {
         val HEALTH_CONNECT = AppRef(Kind.HEALTH_CONNECT)
         val STRAVA = AppRef(Kind.STRAVA)
         val FILES = AppRef(Kind.FILES)
+        val INTERVALS = AppRef(Kind.INTERVALS)
 
         fun parse(id: String) = AppRef(Kind.valueOf(id.substringBefore(':')), id.substringAfter(':', "").ifEmpty { null })
     }
@@ -309,12 +310,16 @@ object Apps {
     fun label(ref: AppRef): String = when (ref.kind) {
         Kind.HEALTH_CONNECT -> ref.pkg?.let(::name) ?: "Samsung Health e Health Connect"
         Kind.STRAVA -> "Strava"
+        Kind.INTERVALS -> "Intervals.icu"
         Kind.FILES -> "File"
     }
 
     /** Dati che si possono leggere da [ref] (e scrivere, è lo stesso insieme). Strava ha solo allenamenti. */
-    fun types(ref: AppRef): Set<DataType> =
-        if (ref.kind == Kind.STRAVA) setOf(DataType.WORKOUTS) else DataType.entries.toSet()
+    fun types(ref: AppRef): Set<DataType> = when (ref.kind) {
+        Kind.STRAVA -> setOf(DataType.WORKOUTS)
+        Kind.INTERVALS -> IntervalsApi.TYPES
+        else -> DataType.entries.toSet()
+    }
 }
 
 /** Stringa JSON opzionale: null se manca, è vuota o vale null. */
@@ -353,6 +358,7 @@ data class SyncJob(
         dest.kind == Kind.HEALTH_CONNECT ->
             "$sourceLabel scrive già in Health Connect: Samsung Health e le altre app collegate leggono i suoi dati da lì"
         dest.kind == Kind.STRAVA -> "la sorgente è già Strava"
+        dest.kind == Kind.INTERVALS -> "la sorgente è già Intervals.icu"
         else -> "la sorgente è già una cartella di file"
     }
 

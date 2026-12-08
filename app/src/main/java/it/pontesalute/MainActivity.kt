@@ -206,6 +206,7 @@ class MainActivity : ComponentActivity() {
         }
         val others = listOf(
             SourceOption(AppRef.STRAVA, "Strava", "allenamenti, dal tuo account Strava"),
+            SourceOption(AppRef.INTERVALS, "Intervals.icu", "allenamenti e valori giornalieri (peso, HRV, battito a riposo…)"),
             SourceOption(AppRef.FILES, "File", "GPX, TCX, FIT (anche .gz) e CSV da una cartella del telefono"),
         )
         return (hc + others).sortedBy { it.name.lowercase() }
@@ -248,6 +249,7 @@ class MainActivity : ComponentActivity() {
 
                 HealthConnectSection()
                 StravaSection(ui)
+                IntervalsSection()
                 LogSection(ui.log)
                 Spacer(Modifier.height(24.dp))
             }
@@ -396,6 +398,47 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun IntervalsSection() {
+        Section("Intervals.icu") {
+            val scope = rememberCoroutineScope()
+            var key by remember { mutableStateOf("") }
+            var status by remember { mutableStateOf<String?>(null) }
+            val saved = prefs.intervalsKey
+            if (saved != null) {
+                Text("Collegato come ${prefs.intervalsName ?: "atleta"}")
+                OutlinedButton(onClick = { prefs.intervalsKey = null; prefs.intervalsName = null; tick++ }) { Text("Scollega") }
+            } else {
+                Text(
+                    "Serve solo se usi Intervals.icu come sorgente o destinazione. Su intervals.icu apri " +
+                        "Impostazioni → Developer Settings, genera una chiave API e incollala qui.",
+                    fontSize = 13.sp,
+                )
+                OutlinedTextField(
+                    key, { key = it; status = null }, label = { Text("Chiave API") }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+                )
+                status?.let { Text(it, fontSize = 13.sp) }
+                Button(enabled = key.isNotBlank(), onClick = {
+                    status = "Controllo la chiave…"
+                    scope.launch {
+                        status = try {
+                            val name = IntervalsApi(key.trim()).check()
+                            prefs.intervalsKey = key.trim()
+                            prefs.intervalsName = name
+                            prefs.appendLog("Intervals.icu collegato: $name")
+                            tick++
+                            null
+                        } catch (e: Exception) {
+                            if (e is kotlinx.coroutines.CancellationException) throw e
+                            "Non riuscito: ${e.message}"
+                        }
+                    }
+                }) { Text("Collega Intervals.icu") }
+            }
+        }
+    }
+
+    @Composable
     private fun JobCard(j: JobUi, running: Boolean, scheduled: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
         val job = j.job
         val testing = testingJob == job.id
@@ -494,6 +537,7 @@ class MainActivity : ComponentActivity() {
                     val destinations = listOf(
                         Triple(AppRef.HEALTH_CONNECT, "Samsung Health e Health Connect", "da lì leggono Samsung Health e le altre app collegate"),
                         Triple(AppRef.STRAVA, "Strava", "solo allenamenti, con battito e percorso GPS"),
+                        Triple(AppRef.INTERVALS, "Intervals.icu", "allenamenti in FIT e valori giornalieri: peso, HRV, passi…"),
                         Triple(AppRef.FILES, "File", "TCX, GPX o FIT per gli allenamenti e CSV per gli altri dati, in una cartella"),
                     )
                     destinations.forEach { (ref, label, note) ->
@@ -532,7 +576,8 @@ class MainActivity : ComponentActivity() {
                         val fromSource = src == null || t in Apps.types(src)
                         val toDest = job.destinations.isEmpty() || job.destinations.any { t in Apps.types(it) }
                         val note = when {
-                            !fromSource -> "${job.sourceLabel} ha solo allenamenti"
+                            !fromSource -> if (src?.kind == Kind.STRAVA) "${job.sourceLabel} ha solo allenamenti"
+                                else "${job.sourceLabel} non ha questo dato"
                             !toDest -> "nessuna delle destinazioni scelte lo accetta"
                             src?.kind == Kind.HEALTH_CONNECT && hcApps?.get(src.pkg)?.contains(t) == false -> "nessun dato trovato finora"
                             else -> null
