@@ -4,6 +4,10 @@ App Android gratuita che copia i dati di salute e sport da un'app all'altra, com
 Scegli da dove leggere, dove scrivere e **quali dati sincronizzare**. Puoi copiare solo lo storico,
 oppure anche i dati nuovi in automatico ogni ora.
 
+**[Scarica l'APK](https://github.com/luke24-git/ponte-salute/releases/latest/download/PonteSalute.apk)**
+dall'[ultima release](https://github.com/luke24-git/ponte-salute/releases/latest), oppure
+[provala sul PC con l'emulatore](#provala-sul-pc-con-lemulatore), senza toccare il telefono.
+
 ## Quali dati
 
 Per ogni sincronizzazione scegli cosa copiare (oppure **Tutto**):
@@ -93,18 +97,20 @@ Tutto è gratuito: l'app, Health Connect, l'API di Strava e Android Studio, se v
 
 ### 1. Installa l'app
 
-L'APK pronto è [app-debug.apk](app/build/outputs/apk/debug/app-debug.apk). Copialo sul telefono e
-aprilo; Android ti chiede di consentire l'installazione da quella fonte. In alternativa, collega il
-telefono via USB con il debug USB attivo e lancia:
+Dal telefono apri l'[ultima release](https://github.com/luke24-git/ponte-salute/releases/latest), scarica
+**PonteSalute.apk** e aprilo; Android ti chiede di consentire l'installazione da quella fonte. In
+alternativa, scaricalo sul PC, collega il telefono via USB con il debug USB attivo e lancia:
 
 ```powershell
-adb install app\build\outputs\apk\debug\app-debug.apk
+adb install PonteSalute.apk
 ```
-
-Per ricompilare: apri questa cartella con Android Studio e premi ▶ Run.
 
 Serve Android 9 o successivo. Fino ad Android 13 serve anche l'app Health Connect dal Play Store; da
 Android 14 è già nel sistema.
+
+L'APK è firmato con una chiave di debug. Una versione [compilata da te](#compilare-lapp) ha una firma
+diversa: Android non la installa sopra questa, quindi va disinstallata prima e le sincronizzazioni
+impostate si perdono.
 
 ### 2. Health Connect
 
@@ -130,6 +136,65 @@ Android 14 è già nel sistema.
    - il caricamento delle attività, se usi Strava come destinazione.
 
 L'app API resta tua: funziona con il tuo account e non serve chiedere approvazioni a Strava.
+
+## Provala sul PC con l'emulatore
+
+Nella cartella `emulatore` c'è uno script che prepara un telefono Android virtuale sul PC, con Ponte
+Salute installata e dei file di esempio pronti da importare. Non serve un telefono e i tuoi dati veri
+restano fuori.
+
+Serve Windows 10 o 11 a 64 bit con processore Intel o AMD e la virtualizzazione attiva, almeno 8 GB
+di RAM e circa 8 GB liberi sul disco.
+
+1. Scarica la repository (**Code → Download ZIP**, poi estrai lo ZIP) oppure clonala con git.
+2. Fai doppio clic su `emulatore\avvia-emulatore.bat`. Se Windows avvisa che il file viene da
+   Internet, scegli **Esegui**.
+3. Se sul PC manca l'Android SDK, lo script elenca cosa scaricare dai server di Google (circa 2,1 GB:
+   platform-tools, l'emulatore e Android 15) e chiede conferma. Lo installa in
+   `%LOCALAPPDATA%\Android\Sdk`, la stessa cartella di Android Studio; se l'SDK c'è già, usa quello.
+4. Lo script crea il telefono virtuale **PonteSalute**, lo avvia, installa l'ultima release
+   dell'app, copia i file di esempio in `Download/ponte-salute-esempi` e apre l'app.
+5. Nell'app:
+   1. Premi **Concedi permessi** e consenti tutto.
+   2. Premi **+ Nuova sincronizzazione**, scegli **File** e la cartella
+      `Download/ponte-salute-esempi` (**Usa questa cartella**, poi **Consenti**).
+   3. In **Dove scrivere** scegli **Samsung Health e Health Connect**, in **Cosa sincronizzare**
+      premi **Tutto**, poi **Salva** e **Sincronizza**.
+
+Il registro della sincronizzazione mostra cosa è stato copiato. Nell'emulatore Samsung Health non
+c'è: i dati arrivano in Health Connect, da cui Samsung Health li legge su un telefono vero.
+
+La prima volta servono alcuni minuti; dopo, l'emulatore parte in meno di un minuto. Rilanciando lo
+script riusa il telefono virtuale e aggiorna l'app all'ultima release. Per spegnere l'emulatore
+chiudi la sua finestra.
+
+Opzioni, da un terminale nella cartella `emulatore`:
+
+| Comando | Cosa fa |
+|---|---|
+| `.\avvia-emulatore.bat -Azzera` | riparte da un telefono virtuale pulito, senza app né dati |
+| `.\avvia-emulatore.bat -Verifica` | mostra cosa c'è e cosa andrebbe scaricato, senza scaricare né avviare niente |
+| `.\avvia-emulatore.bat -Apk file.apk` | installa l'APK indicato al posto dell'ultima release |
+| `.\avvia-emulatore.bat -Elimina` | spegne ed elimina il telefono virtuale; l'Android SDK resta |
+
+- Se hai [compilato l'app](#compilare-lapp), lo script installa quella al posto della release.
+- Con l'immagine di Android scaricata dallo script il telefono virtuale è in italiano. Se lo script
+  usa un'immagine con Google Play già presente sul PC, resta in inglese: si cambia da Settings →
+  System → Languages.
+- Se la virtualizzazione non è attiva, lo script spiega come attivarla.
+
+### File di esempio
+
+La cartella `esempi` contiene dati inventati, di maggio 2025, per provare la sorgente **File**:
+
+| File | Cosa contiene |
+|---|---|
+| `corsa.gpx` | una corsa con percorso GPS e battito |
+| `bici.tcx` | un giro in bici con percorso GPS e battito |
+| `camminata.fit` | una camminata in formato FIT, quello degli orologi Garmin e di altre marche |
+| `corsa_doppione.tcx` | una corsa alla stessa ora di `corsa.gpx`: delle due ne viene scritta una sola |
+| `file_rovinato.fit` | un file non valido: viene saltato e segnalato nel registro, il resto prosegue |
+| `*_esempio.csv` | un file per ciascuno degli altri dati: passi, battito, sonno, peso, grasso corporeo, pressione, ossigeno e glicemia. Il peso usa `;` e la virgola decimale |
 
 ## Formato dei file CSV
 
@@ -183,3 +248,21 @@ I file CSV che l'app salva hanno questo stesso formato, quindi si possono anche 
   se sono rimasti, cancellali lì.
 - **Strava**: le attività create hanno la descrizione «Sincronizzato da …»; cancellale da Strava.
 - **File**: cancellali dalla cartella che hai scelto.
+
+## Compilare l'app
+
+Apri la cartella con Android Studio e premi ▶ Run. Da terminale, nella cartella del progetto:
+
+```powershell
+.\gradlew assembleDebug
+```
+
+Serve il JDK 17 o successivo (Android Studio lo include) e l'Android SDK: se Gradle non lo trova,
+indica la sua cartella nella variabile d'ambiente `ANDROID_HOME`. L'APK compilato è in
+`app\build\outputs\apk\debug\app-debug.apk`.
+
+Nella repository:
+
+- `app`: il codice dell'app, in Kotlin
+- `esempi`: i file di esempio
+- `emulatore`: lo script per provare l'app nell'emulatore sul PC
