@@ -60,7 +60,10 @@ class MainActivity : ComponentActivity() {
     /** App che hanno scritto in Health Connect (null = non ancora controllato). */
     private var apps by mutableStateOf<Map<String, Set<DataType>>?>(null)
 
-    private var fileUri by mutableStateOf<Uri?>(null)
+    /** Il file è l'esportazione di Salute di Apple invece che quella di Zepp. */
+    private var apple by mutableStateOf(false)
+    private var needPassword by mutableStateOf(false)
+    private var password by mutableStateOf("")
     private var found by mutableStateOf<List<AppleHealth.Found>?>(null)
     private val chosen = mutableStateMapOf<String, Boolean>()
     /** Cosa sta facendo l'app (null = niente). */
@@ -149,13 +152,13 @@ class MainActivity : ComponentActivity() {
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
-    /** Apre il file scelto e lo passa a [block], aggiornando la barra di avanzamento. */
-    private fun <T> openFile(uri: Uri, block: (InputStream) -> T): T {
-        val size = contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use {
-            if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else 0L
-        } ?: 0L
-        val raw = contentResolver.openInputStream(uri) ?: throw IllegalStateException("file non disponibile")
-        return raw.use {
+    /** Copia del file scelto, nella cartella privata dell'app (lo zip con password va letto da un file). */
+    private val imported get() = java.io.File(cacheDir, "importazione.zip")
+
+    /** Legge la copia del file, aggiornando la barra di avanzamento. */
+    private fun <T> openFile(block: (InputStream) -> T): T {
+        val size = imported.length()
+        return imported.inputStream().use {
             var shown = 0f
             block(AppleHealth.Counting(it.buffered(1 shl 16)) { n ->
                 if (size > 0) {
@@ -167,31 +170,66 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun readFile(uri: Uri) {
-        fileUri = uri
         found = null
         result = null
         error = null
+        needPassword = false
+        password = ""
         lifecycleScope.launch {
             showBusy("Lettura del file…")
             progress = 0f
             try {
-                val list = withContext(Dispatchers.IO) { openFile(uri) { AppleHealth.workouts(it) } }
-                chosen.clear()
-                list.map { it.source }.distinct().forEach { chosen[it] = true }
-                found = list
-                if (list.isEmpty()) error = "Nel file non ci sono allenamenti. Controlla in Salute che Zepp li abbia " +
-                    "scritti (passo 4) e che il file sia l'esportazione di Salute."
+                withContext(Dispatchers.IO) {
+                    contentResolver.openInputStream(uri)?.use { input -> imported.outputStream().use { input.copyTo(it) } }
+                        ?: throw IllegalStateException("file non disponibile")
+                }
+                apple = withContext(Dispatchers.IO) { ZeppExport.isAppleExport(imported) }
+                if (apple) {
+                    show(withContext(Dispatchers.IO) { openFile { AppleHealth.workouts(it) } }, emptyList())
+                } else if (withContext(Dispatchers.IO) { ZeppExport.isEncrypted(imported) }) {
+                    needPassword = true
+                } else {
+                    val r = withContext(Dispatchers.IO) { ZeppExport.read(imported, null) }
+                    show(r.workouts, r.files)
+                }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 error = "Non riesco a leggere il file (${e.message ?: e.javaClass.simpleName}). Scegli il file .zip " +
-                    "esportato da Salute, senza estrarlo."
+                    "che ti ha mandato Zepp, senza estrarlo."
             }
             showBusy(null)
         }
     }
 
+    /** Apre lo zip di Zepp con la password che Zepp ha mostrato. */
+    private fun unlock() {
+        error = null
+        lifecycleScope.launch {
+            showBusy("Apertura del file…")
+            try {
+                val r = withContext(Dispatchers.IO) { ZeppExport.read(imported, password.trim()) }
+                needPassword = false
+                show(r.workouts, r.files)
+            } catch (e: ZeppExport.WrongPassword) {
+                error = "Password sbagliata. Usa quella che Zepp ha mostrato quando hai chiesto l'esportazione (è anche nell'email)."
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                error = "Non riesco ad aprire il file: controlla la password (${e.message ?: e.javaClass.simpleName})."
+            }
+            showBusy(null)
+        }
+    }
+
+    private fun show(list: List<AppleHealth.Found>, files: List<String>) {
+        chosen.clear()
+        list.map { it.source }.distinct().forEach { chosen[it] = true }
+        found = list
+        if (list.isEmpty()) error = if (apple) "Nel file non ci sono allenamenti." else
+            "Nel file non ho trovato allenamenti. File letti:\n" + files.take(12).joinToString("\n") +
+                "\nFai uno screenshot di questa pagina: serve per riconoscere il formato."
+    }
+
     private fun copy() {
-        val uri = fileUri ?: return
         val list = found?.filter { chosen[it.source] == true }.orEmpty()
         if (list.isEmpty()) return
         lifecycleScope.launch {
@@ -204,9 +242,11 @@ class MainActivity : ComponentActivity() {
             result = null
             error = null
             try {
-                showBusy("Lettura di battito e percorsi GPS…")
                 progress = 0f
-                val full = withContext(Dispatchers.IO) { openFile(uri) { AppleHealth.details(it, list) } }
+                val full = if (apple) {
+                    showBusy("Lettura di battito e percorsi GPS…")
+                    withContext(Dispatchers.IO) { openFile { AppleHealth.details(it, list) } }
+                } else list.map { it.workout }
                 val writer = HealthConnectWriter(this@MainActivity)
                 val reader = HealthConnectReader(this@MainActivity, g)
                 var written = 0
@@ -237,9 +277,9 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 result = buildString {
-                    append("Copiati $written allenamenti in Health Connect.")
-                    if (skipped > 0) append(" $skipped erano già presenti e sono stati saltati.")
-                    if (failed > 0) append(" $failed non sono stati scritti ($lastError).")
+                    append(if (written == 1) "Copiato 1 allenamento in Health Connect." else "Copiati $written allenamenti in Health Connect.")
+                    if (skipped > 0) append(if (skipped == 1) " 1 era già presente ed è stato saltato." else " $skipped erano già presenti e sono stati saltati.")
+                    if (failed > 0) append(if (failed == 1) " 1 non è stato scritto ($lastError)." else " $failed non sono stati scritti ($lastError).")
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -257,18 +297,18 @@ class MainActivity : ComponentActivity() {
         val hcOk = hcStatus == HealthConnectClient.SDK_AVAILABLE
         val samsung = apps?.get(Apps.SAMSUNG_HEALTH) != null
         val list = found
-        val zeppFound = list?.any { "zepp" in it.source.lowercase() || "amazfit" in it.source.lowercase() } == true
+        
 
         Scaffold(containerColor = Color.White) { pad ->
             Column(
                 Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text("Zepp (iPhone) → Samsung Health", fontSize = 24.sp, fontWeight = FontWeight.Medium)
+                Text("Zepp → Samsung Health", fontSize = 24.sp, fontWeight = FontWeight.Medium)
                 Text(
-                    "Zepp sull'iPhone scrive gli allenamenti in Salute di Apple. Salute li esporta in un file: " +
-                        "Sync-Health lo legge e copia gli allenamenti in Health Connect, da cui Samsung Health li " +
-                        "prende. Gratis, senza account né abbonamenti.",
+                    "Zepp, anche sull'iPhone, ti manda tutti i tuoi dati in un file. Sync-Health lo legge su " +
+                        "questo telefono e copia gli allenamenti in Health Connect, da cui Samsung Health li prende. " +
+                        "Gratis, senza account né abbonamenti, senza l'app Salute.",
                     fontSize = 14.sp, color = Muted,
                 )
                 HorizontalDivider(color = Line)
@@ -313,29 +353,33 @@ class MainActivity : ComponentActivity() {
                     OutlinedButton(onClick = { openApp(Apps.SAMSUNG_HEALTH) }) { Text("Apri Samsung Health") }
                 }
 
-                Step("4", "Sull'iPhone: Zepp → Salute", zeppFound, if (zeppFound) "Allenamenti di Zepp trovati nel file" else "Da fare sull'iPhone") {
+                Step("4", "Sull'iPhone: chiedi i tuoi dati a Zepp", list != null, if (list != null) "File ricevuto" else "Da fare sull'iPhone") {
                     Text(
-                        "In Zepp: Profilo → Aggiungi account (o Collega account di terze parti) → Salute di Apple, e " +
-                            "consenti la scrittura degli allenamenti. Poi in Salute apri Sfoglia → Attività → " +
-                            "Allenamenti → Mostra tutti i dati e controlla che ci siano gli allenamenti passati.",
+                        "In Zepp: Profilo → Impostazioni → Account → Esporta dati. Zepp mostra una password: " +
+                            "annotala. Zepp prepara il file e manda il link per email: possono volerci ore o " +
+                            "qualche giorno, controlla anche lo spam. Basta una richiesta: contiene tutti gli allenamenti.",
                         fontSize = 13.sp,
                     )
                 }
 
-                Step("5", "Sull'iPhone: esporta da Salute", list != null, if (list != null) "File ricevuto" else "Da fare sull'iPhone") {
+                Step("5", "Scarica il file su questo telefono", list != null, if (list != null) "File ricevuto" else "Da fare su questo telefono") {
                     Text(
-                        "In Salute tocca la tua foto in alto a destra → Esporta tutti i dati sanitari → Esporta " +
-                            "(può volerci qualche minuto). Manda il file .zip a questo telefono: per esempio salvalo " +
-                            "su Google Drive, mandalo per email a te stesso o con WhatsApp, poi scaricalo qui. " +
-                            "Non serve estrarlo.",
+                        "Apri l'email di Zepp su questo telefono e scarica il file .zip. Non serve estrarlo.",
                         fontSize = 13.sp,
                     )
                 }
 
-                Step("6", "Copia in Samsung Health", result != null && error == null, result ?: "Scegli il file ricevuto") {
+                Step("6", "Copia in Samsung Health", result != null && error == null, result ?: "Scegli il file scaricato") {
                     val working = busy != null
                     OutlinedButton(onClick = { fileLauncher.launch(arrayOf("*/*")) }, enabled = !working && hcOk) {
-                        Text(if (list == null) "Scegli il file esportato" else "Scegli un altro file")
+                        Text(if (list == null && !needPassword) "Scegli il file di Zepp" else "Scegli un altro file")
+                    }
+                    if (needPassword) {
+                        OutlinedTextField(
+                            value = password, onValueChange = { password = it }, singleLine = true,
+                            label = { Text("Password del file (da Zepp)") }, modifier = Modifier.fillMaxWidth(),
+                        )
+                        Button(onClick = ::unlock, enabled = !working && password.isNotBlank()) { Text("Apri il file") }
                     }
                     if (list != null && list.isNotEmpty()) {
                         Text("Trovati ${list.size} allenamenti, dal ${day(list.first())} al ${day(list.last())}:", fontSize = 14.sp)
@@ -365,7 +409,7 @@ class MainActivity : ComponentActivity() {
                     if (result != null) {
                         Text(
                             "Apri Samsung Health: prende gli allenamenti da Health Connect quando si apre. Per quelli " +
-                                "nuovi ripeti l'esportazione: i già copiati non vengono doppiati.",
+                                "nuovi chiedi di nuovo i dati a Zepp: i già copiati non vengono doppiati.",
                             fontSize = 13.sp,
                         )
                         OutlinedButton(onClick = { openApp(Apps.SAMSUNG_HEALTH) }) { Text("Apri Samsung Health") }
@@ -374,9 +418,9 @@ class MainActivity : ComponentActivity() {
 
                 HorizontalDivider(color = Line)
                 Text(
-                    "Da sapere: Samsung Health decide quali dati prendere da Health Connect e può cambiare da una " +
-                        "versione all'altra. Vengono copiati tipo di sport, orari, durata, distanza, calorie, " +
-                        "dislivello, battito e percorso GPS, se Salute li ha.",
+                    "Da sapere: il file di Zepp contiene il riepilogo di ogni allenamento (sport, orario, durata, " +
+                        "distanza, calorie), senza percorso GPS né battito. Samsung Health decide quali dati prendere " +
+                        "da Health Connect e può cambiare da una versione all'altra.",
                     fontSize = 12.sp, color = Muted,
                 )
             }

@@ -21,8 +21,8 @@ android {
         applicationId = "it.pontesalute"
         minSdk = 28
         targetSdk = 36
-        versionCode = 13
-        versionName = "3.1"
+        versionCode = 14
+        versionName = "3.2"
         for (s in listOf("STRAVA", "OURA", "POLAR", "WITHINGS")) {
             buildConfigField("String", "${s}_ID", chiave("${s.lowercase()}.client_id"))
             buildConfigField("String", "${s}_SECRET", chiave("${s.lowercase()}.client_secret"))
@@ -55,5 +55,7 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.2")
     implementation("androidx.health.connect:connect-client:1.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    // Zip con password (ZipCrypto e AES) dell'esportazione di Zepp
+    implementation("net.lingala.zip4j:zip4j:2.11.5")
     testImplementation("junit:junit:4.13.2")
 }

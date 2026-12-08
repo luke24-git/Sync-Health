@@ -1,17 +1,20 @@
 # Sync-Health
 
 App Android gratuita che fa una sola cosa: portare in **Samsung Health** gli allenamenti di
-**Zepp per iPhone**. Non servono account né abbonamenti.
+**Zepp**, anche se Zepp lo usi sull'iPhone. Non servono account, abbonamenti né l'app Salute.
 
 ## Come funziona
 
-Zepp sull'iPhone scrive gli allenamenti in **Salute** di Apple. Salute può esportare tutti i dati
-in un file .zip. Sync-Health, sul telefono Android, legge quel file e scrive gli allenamenti in
-**Health Connect**, da cui Samsung Health li prende.
+Zepp può mandarti **tutti i tuoi dati in un solo file .zip**, protetto da una password che ti
+mostra. Sync-Health, sul telefono Android, apre quel file con la password e scrive tutti gli
+allenamenti in **Health Connect**, da cui Samsung Health li prende.
 
-Per ogni allenamento vengono copiati tipo di sport, orari, durata, distanza, calorie, dislivello,
-battito e percorso GPS, se Salute li ha. Gli allenamenti già presenti non vengono doppiati, quindi
-si può ripetere l'importazione con un'esportazione più recente.
+Per ogni allenamento vengono copiati tipo di sport, orari, durata, distanza e calorie. Il file di
+Zepp non contiene percorso GPS né battito degli allenamenti. Gli allenamenti già presenti non
+vengono doppiati, quindi si può ripetere l'importazione con un'esportazione più recente.
+
+Sync-Health legge anche l'esportazione di Salute di Apple, se preferisci quella strada: in quel
+caso copia anche battito e percorso GPS.
 
 ## Installazione
 
@@ -29,25 +32,28 @@ L'app mostra sei passi, con un segno ✓ quando sono a posto:
 3. **Samsung Health collegato a Health Connect**: in Samsung Health apri **Impostazioni → Health
    Connect** e consenti la lettura dei dati, in particolare degli allenamenti. Samsung chiede anche
    la sincronizzazione con Samsung Cloud attiva.
-4. **Sull'iPhone, Zepp → Salute**: in Zepp apri **Profilo → Aggiungi account** (o **Collega
-   account di terze parti**) **→ Salute di Apple** e consenti la scrittura degli allenamenti. In
-   Salute, **Sfoglia → Attività → Allenamenti → Mostra tutti i dati** mostra cosa c'è.
-5. **Sull'iPhone, esporta da Salute**: tocca la tua foto in alto a destra → **Esporta tutti i dati
-   sanitari** → **Esporta**. Manda il file .zip al telefono Android (Google Drive, email a te
-   stesso, WhatsApp…) e scaricalo. Non serve estrarlo.
-6. **Copia in Samsung Health**: in Sync-Health premi **Scegli il file esportato**. L'app mostra
-   quanti allenamenti ha trovato e da quali app; scegli quali copiare e premi **Copia in Samsung
+4. **Sull'iPhone, chiedi i tuoi dati a Zepp**: in Zepp apri **Profilo → Impostazioni → Account →
+   Esporta dati** (il nome può cambiare un po' tra le versioni). Zepp mostra una **password**:
+   annotala. Il file viene preparato sui server di Zepp e il link arriva per email, a volte dopo
+   qualche ora o qualche giorno: controlla anche lo spam. Non serve esportare gli allenamenti uno
+   alla volta.
+5. **Scarica il file su questo telefono**: apri l'email di Zepp sul telefono Android e scarica il
+   file .zip. Non serve estrarlo.
+6. **Copia in Samsung Health**: in Sync-Health premi **Scegli il file di Zepp**, scrivi la password
+   e premi **Apri il file**. L'app mostra quanti allenamenti ha trovato; premi **Copia in Samsung
    Health**. Poi apri Samsung Health: prende gli allenamenti da Health Connect quando si apre.
 
-Con un archivio grande la lettura può richiedere qualche minuto: lascia l'app aperta.
+Se l'app non trova allenamenti nel file, mostra l'elenco dei file che ha letto con le loro
+intestazioni: fai uno screenshot e apri una segnalazione, così si può riconoscere il formato.
 
 ## Limiti
 
-- Sync-Health copia gli allenamenti che sono in Salute. Se Zepp non ha scritto in Salute quelli più
-  vecchi, non sono nel file.
+- Il formato del file di Zepp non è documentato: Sync-Health riconosce le colonne dalle
+  intestazioni (tipo, inizio, durata, distanza, calorie). Se Zepp lo cambia, va aggiornata l'app.
 - Samsung Health decide quali dati prendere da Health Connect e può cambiare da una versione
   all'altra ([FAQ Samsung](https://developer.samsung.com/health/health-connect-faq.html)).
-- Gli allenamenti nuovi non arrivano da soli: ripeti l'esportazione da Salute e l'importazione.
+- Gli allenamenti nuovi non arrivano da soli: chiedi di nuovo i dati a Zepp e ripeti
+  l'importazione.
 - Il passo 3 risulta a posto quando Samsung Health ha scritto qualcosa in Health Connect: è il
   modo con cui Sync-Health capisce che è collegato.
 
