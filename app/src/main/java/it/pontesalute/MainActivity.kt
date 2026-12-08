@@ -494,7 +494,7 @@ class MainActivity : ComponentActivity() {
                     val destinations = listOf(
                         Triple(AppRef.HEALTH_CONNECT, "Samsung Health e Health Connect", "da lì leggono Samsung Health e le altre app collegate"),
                         Triple(AppRef.STRAVA, "Strava", "solo allenamenti, con battito e percorso GPS"),
-                        Triple(AppRef.FILES, "File", "TCX per gli allenamenti e CSV per gli altri dati, in una cartella"),
+                        Triple(AppRef.FILES, "File", "TCX, GPX o FIT per gli allenamenti e CSV per gli altri dati, in una cartella"),
                     )
                     destinations.forEach { (ref, label, note) ->
                         val why = job.whyNot(ref)
@@ -503,8 +503,19 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     CheckRow("Zepp", false, enabled = false, note = "Zepp non accetta dati da altre app") {}
-                    if (AppRef.FILES in job.destinations) FolderRow("Salva in", job.exportFolder) {
-                        pickFolder { uri -> job = job.copy(exportFolder = uri.toString()) }
+                    if (AppRef.FILES in job.destinations) {
+                        FolderRow("Salva in", job.exportFolder) {
+                            pickFolder { uri -> job = job.copy(exportFolder = uri.toString()) }
+                        }
+                        if (DataType.WORKOUTS in job.types) {
+                            Text("Allenamenti in formato:", fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
+                            WorkoutFormat.entries.forEach { f ->
+                                CheckRow(f.label, f in job.formats, note = f.note) { on ->
+                                    val next = if (on) job.formats + f else job.formats - f
+                                    if (next.isNotEmpty()) job = job.copy(formats = next)
+                                }
+                            }
+                        }
                     }
 
                     Heading("3. Cosa sincronizzare")

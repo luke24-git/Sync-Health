@@ -84,7 +84,7 @@ object JobRunner {
             when (it.kind) {
                 Kind.HEALTH_CONNECT -> HealthConnectDestination(HealthConnectWriter(context), reader, granted)
                 Kind.STRAVA -> StravaDestination(api)
-                Kind.FILES -> FileDestination(context, Uri.parse(job.exportFolder!!))
+                Kind.FILES -> FileDestination(context, Uri.parse(job.exportFolder!!), job.formats)
             }
         }
         val accepted = destinations.associateWith { job.typesFor(it.ref) }

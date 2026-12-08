@@ -257,10 +257,14 @@ class StravaDestination(private val api: StravaApi) : Destination {
 }
 
 /**
- * Salva i dati in una cartella: un file TCX per allenamento (si importa in Garmin Connect,
- * Runalyze e molte altre app) e un CSV per tipo di dati e mese.
+ * Salva i dati in una cartella: per ogni allenamento un file in ciascuno dei [formats] scelti
+ * (TCX, GPX, FIT) e un CSV per tipo di dati e mese.
  */
-class FileDestination(private val context: Context, private val folder: Uri) : Destination {
+class FileDestination(
+    private val context: Context,
+    private val folder: Uri,
+    private val formats: Set<WorkoutFormat> = setOf(WorkoutFormat.TCX),
+) : Destination {
     override val ref = AppRef.FILES
     override val stravaCost = 0
     private val parentId = DocumentsContract.getTreeDocumentId(folder)
@@ -277,16 +281,28 @@ class FileDestination(private val context: Context, private val folder: Uri) : D
     }
 
     override suspend fun write(item: SourceItem, payload: Payload): String = withContext(Dispatchers.IO) {
-        val (name, mime, text) = when (payload) {
+        when (payload) {
             is Payload.Training -> {
                 val w = payload.workout
                 val date = w.start.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm"))
-                Triple("${date}_${w.sport.name.lowercase()}_${w.key.replace(Regex("[^A-Za-z0-9-]"), "")}.tcx", "application/vnd.garmin.tcx+xml", Tcx.build(w))
+                val base = "${date}_${w.sport.name.lowercase()}_${w.key.replace(Regex("[^A-Za-z0-9-]"), "")}"
+                val saved = mutableListOf<String>()
+                val missing = mutableListOf<String>()
+                for (f in formats.sortedBy { it.ordinal }) {
+                    val bytes = f.build(w)
+                    if (bytes == null) { missing += f.label; continue }
+                    save("$base.${f.ext}", f.mime, bytes)
+                    saved += f.label
+                }
+                val note = if (missing.isEmpty()) "" else " (${missing.joinToString("/")} non creato: allenamento senza GPS)"
+                "file ${saved.joinToString("+")}$note: $base".let { if (saved.isEmpty()) "nessun file$note" else it }
             }
-            is Payload.Series -> Triple("${payload.type.file}_${payload.label}.csv", "text/csv", Csv.write(payload.type, payload.samples))
+            is Payload.Series -> {
+                val name = "${payload.type.file}_${payload.label}.csv"
+                save(name, "text/csv", Csv.write(payload.type, payload.samples).toByteArray(Charsets.UTF_8))
+                "file: $name"
+            }
         }
-        save(name, mime, text.toByteArray(Charsets.UTF_8))
-        "file: $name"
     }
 
     private fun save(name: String, mime: String, bytes: ByteArray) {

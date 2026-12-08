@@ -341,6 +341,8 @@ data class SyncJob(
     val exportFolder: String? = null,
     /** Quali allenamenti copiare. */
     val filter: WorkoutFilter = WorkoutFilter(),
+    /** Formati dei file degli allenamenti (destinazione File). */
+    val formats: Set<WorkoutFormat> = setOf(WorkoutFormat.TCX),
 ) {
     val sourceLabel: String get() = sourceName.ifBlank { source?.let(Apps::label) ?: "?" }
     val title: String get() = "$sourceLabel → " + destinations.sortedBy { it.kind }.joinToString(", ") { Apps.label(it) }
@@ -391,6 +393,7 @@ data class SyncJob(
         .put("importFolder", importFolder)
         .put("exportFolder", exportFolder)
         .put("filter", filter.toJson())
+        .put("formats", JSONArray(formats.map { it.name }))
 
     companion object {
         fun fromJson(o: JSONObject): SyncJob {
@@ -408,6 +411,8 @@ data class SyncJob(
                 importFolder = o.str("importFolder"),
                 exportFolder = o.str("exportFolder"),
                 filter = WorkoutFilter.fromJson(o.optJSONObject("filter")),
+                formats = list("formats").mapNotNull { n -> WorkoutFormat.entries.firstOrNull { it.name == n } }.toSet()
+                    .ifEmpty { setOf(WorkoutFormat.TCX) },
             )
         }
     }
