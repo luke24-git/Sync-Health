@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Permessi di scrittura Health Connect (destinazione: Samsung Health e le altre app collegate) -->
     <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />

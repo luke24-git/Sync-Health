@@ -56,6 +56,40 @@ class ExportTest {
     }
 
     @Test
+    fun kmlValido() {
+        val xml = Kml.build(workout)
+        assertNotNull(xml)
+        val doc = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder()
+            .parse(ByteArrayInputStream(xml!!.toByteArray()))
+        val coords = doc.getElementsByTagNameNS("http://www.google.com/kml/ext/2.2", "coord")
+        val whens = doc.getElementsByTagNameNS("http://www.opengis.net/kml/2.2", "when")
+        assertEquals(workout.route.size, coords.length)
+        assertEquals(coords.length, whens.length)
+        assertTrue(coords.item(0).textContent.startsWith("9.1 45.8"))
+        assertNull(Kml.build(workout.copy(route = emptyList())))
+    }
+
+    @Test
+    fun sorgentePerTipo() {
+        val samsung = AppRef(Kind.HEALTH_CONNECT, "com.sec.android.app.shealth")
+        val oura = AppRef(Kind.HEALTH_CONNECT, "com.ouraring.oura")
+        val job = SyncJob(
+            id = "j", source = samsung, destinations = setOf(AppRef.FILES),
+            types = setOf(DataType.WORKOUTS, DataType.STEPS, DataType.SLEEP),
+            typeSources = mapOf(DataType.SLEEP to oura),
+        )
+        val parts = job.parts()
+        assertEquals(2, parts.size)
+        assertEquals("j", parts[0].id)
+        assertEquals(setOf(DataType.WORKOUTS, DataType.STEPS), parts[0].types)
+        assertEquals(oura, parts[1].source)
+        assertEquals(setOf(DataType.SLEEP), parts[1].types)
+        assertEquals("j|${oura.id}", parts[1].id)
+        assertEquals(oura, job.sourceOf(DataType.SLEEP))
+        assertEquals(samsung, job.sourceOf(DataType.STEPS))
+    }
+
+    @Test
     fun gpxValido() {
         val xml = Gpx.build(workout)
         assertNotNull(xml)

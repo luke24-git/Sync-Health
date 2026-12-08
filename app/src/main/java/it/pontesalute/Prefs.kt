@@ -94,9 +94,34 @@ class Prefs(context: Context) {
     fun nextRunAt(jobId: String) = p.getLong("job_${jobId}_next", 0)
     fun setNextRunAt(jobId: String, ms: Long) = p.edit().putLong("job_${jobId}_next", ms).apply()
 
+    /** Dati storici: il giorno (epoch day) fin dove si è già arrivati andando indietro (null = non iniziati). */
+    fun historyCursor(jobId: String): Long? = p.getLong("job_${jobId}_history", Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }
+    fun setHistoryCursor(jobId: String, day: Long?) =
+        p.edit().apply { if (day == null) remove("job_${jobId}_history") else putLong("job_${jobId}_history", day) }.apply()
+
+    /** Ultima sincronizzazione finita senza errori (epoch ms, 0 = mai). */
+    fun lastSync(jobId: String) = p.getLong("job_${jobId}_last", 0)
+    fun setLastSync(jobId: String, ms: Long) = p.edit().putLong("job_${jobId}_last", ms).apply()
+
+    /** La configurazione guidata del primo avvio è stata completata o saltata. */
+    var onboarded: Boolean
+        get() = p.getBoolean("onboarded", false)
+        set(v) = p.edit().putBoolean("onboarded", v).apply()
+
+    /** Giorno del primo avvio (epoch day): le sincronizzazioni partono dal giorno prima. */
+    val installDay: Long
+        get() {
+            val saved = p.getLong("install_day", -1)
+            if (saved >= 0) return saved
+            val today = java.time.LocalDate.now().toEpochDay()
+            p.edit().putLong("install_day", today).apply()
+            return today
+        }
+
     fun clearJobState(jobId: String) {
         val e = p.edit()
-        p.all.keys.filter { it.startsWith("job_${jobId}_") }.forEach { e.remove(it) }
+        // Anche lo stato delle parti con un'altra sorgente ("id|sorgente")
+        p.all.keys.filter { it.startsWith("job_${jobId}_") || it.startsWith("job_${jobId}|") }.forEach { e.remove(it) }
         e.apply()
     }
 

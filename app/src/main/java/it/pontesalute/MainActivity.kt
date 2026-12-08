@@ -364,12 +364,23 @@ class MainActivity : ComponentActivity() {
 
         var page by remember { mutableStateOf("home") }
         var menu by remember { mutableStateOf(false) }
+        var wizard by remember { mutableStateOf(!prefs.onboarded && prefs.jobs.isEmpty()) }
+        var resync by remember { mutableStateOf<SyncJob?>(null) }
+        var history by remember { mutableStateOf<SyncJob?>(null) }
+        if (wizard) {
+            Wizard(onDone = { wizard = false })
+            return
+        }
         BackHandler(enabled = page != "home") { page = if (page in SERVICES) "apps" else "home" }
 
         val title = when (page) {
             "home" -> "Sync-Health"
             "apps" -> "App collegate"
             "log" -> "Registro"
+            "history" -> "Dati storici"
+            "battery" -> "Batteria"
+            "help" -> "Centro assistenza"
+            "about" -> "Informazioni"
             else -> serviceLabel(page)
         }
         Scaffold(
@@ -383,7 +394,11 @@ class MainActivity : ComponentActivity() {
                             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menu") }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem(text = { Text("App collegate") }, onClick = { menu = false; page = "apps" })
+                                DropdownMenuItem(text = { Text("Dati storici") }, onClick = { menu = false; page = "history" })
+                                DropdownMenuItem(text = { Text("Batteria") }, onClick = { menu = false; page = "battery" })
+                                DropdownMenuItem(text = { Text("Centro assistenza") }, onClick = { menu = false; page = "help" })
                                 DropdownMenuItem(text = { Text("Registro") }, onClick = { menu = false; page = "log" })
+                                DropdownMenuItem(text = { Text("Informazioni") }, onClick = { menu = false; page = "about" })
                             }
                         }
                     },
@@ -391,7 +406,7 @@ class MainActivity : ComponentActivity() {
             },
             floatingActionButton = {
                 if (page == "home") FloatingActionButton(
-                    onClick = { editing = SyncJob(untilDay = LocalDate.now().toEpochDay()) },
+                    onClick = { editing = newJob() },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = Color.White,
                 ) { Icon(Icons.Default.Add, "Nuova sincronizzazione") }
@@ -416,7 +431,11 @@ class MainActivity : ComponentActivity() {
                             val mine = work.filter { JobWorker.tagFor(j.job.id) in it.tags }
                             val running = mine.any { it.state == WorkInfo.State.RUNNING }
                             val scheduled = !running && mine.any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }
-                            JobCard(j, running, scheduled, onEdit = { editing = j.job }, onDelete = { deleting = j.job })
+                            JobCard(
+                                j, running, scheduled,
+                                onEdit = { editing = j.job }, onDelete = { deleting = j.job },
+                                onResync = { resync = j.job }, onHistory = { history = j.job },
+                            )
                             HorizontalDivider(color = Line)
                         }
                         Spacer(Modifier.height(96.dp))
@@ -429,6 +448,10 @@ class MainActivity : ComponentActivity() {
                         if (ui.log.isEmpty()) Text("Ancora niente.", fontSize = 14.sp, color = Muted)
                         ui.log.forEach { Text(it, fontSize = 13.sp) }
                     }
+                    "history" -> HistoryPage(ui) { history = it }
+                    "battery" -> BatteryPage()
+                    "help" -> HelpPage()
+                    "about" -> AboutPage()
                     "HEALTH_CONNECT" -> HealthConnectSection()
                     "STRAVA" -> StravaSection(ui)
                     "INTERVALS" -> IntervalsSection()
@@ -443,18 +466,8 @@ class MainActivity : ComponentActivity() {
                 isNew = ui.jobs.none { it.job.id == job.id },
                 onDismiss = { editing = null },
                 onSave = { edited ->
-                    val saved = edited.copy(types = edited.types.filter { it in Apps.types(edited.source!!) }.toSet())
-                    val old = ui.jobs.firstOrNull { it.job.id == saved.id }?.job
-                    // Se cambiano sorgente, dati o periodo, gli elementi saltati o vuoti vanno riesaminati
-                    if (old != null && old.copy(destinations = saved.destinations) != saved) {
-                        prefs.setSkipped(saved.id, emptySet())
-                        prefs.setEmpty(saved.id, emptySet())
-                    }
-                    prefs.saveJob(saved)
-                    prefs.setRemaining(saved.id, -1)
-                    AutoSyncWorker.update(this@MainActivity)
+                    saveJob(edited, ui.jobs.firstOrNull { it.job.id == edited.id }?.job)
                     editing = null
-                    tick++
                 },
             )
         }
@@ -474,6 +487,171 @@ class MainActivity : ComponentActivity() {
                 },
                 dismissButton = { TextButton(onClick = { deleting = null }) { Text("Annulla") } },
             )
+        }
+        resync?.let { job ->
+            DateDialog(
+                initialDay = LocalDate.now().toEpochDay() - 1,
+                onDismiss = { resync = null },
+                onPicked = { day -> resyncDay(job, day) },
+            )
+        }
+        history?.let { job ->
+            DateDialog(
+                initialDay = job.historyFromDay ?: ((job.fromDay ?: LocalDate.now().toEpochDay()) - 365),
+                onDismiss = { history = null },
+                onPicked = { day ->
+                    val start = job.fromDay ?: return@DateDialog
+                    if (day < start) {
+                        prefs.saveJob(job.copy(historyFromDay = day))
+                        prefs.appendLog("[${job.title}] Dati storici dal ${fmtDay(day)}: si aggiungono un po' alla volta, ${JobWorker.HISTORY_DAYS} giorni a ogni giro")
+                        JobWorker.start(this@MainActivity, job.id)
+                    }
+                    tick++
+                },
+            )
+        }
+    }
+
+    /** Avanzamento dei dati storici di ogni configurazione. */
+    @Composable
+    private fun HistoryPage(ui: Ui, onPick: (SyncJob) -> Unit) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                "Le sincronizzazioni partono dal giorno prima della configurazione. Per i dati più vecchi scegli da " +
+                    "quale giorno partire: vengono aggiunti un po' alla volta, ${JobWorker.HISTORY_DAYS} giorni a ogni giro " +
+                    "(ogni 15 minuti), andando indietro nel tempo.",
+                fontSize = 14.sp, color = Muted,
+            )
+        }
+        if (ui.jobs.isEmpty()) Text("Nessuna sincronizzazione.", fontSize = 14.sp, color = Muted, modifier = Modifier.padding(16.dp))
+        ui.jobs.forEach { j ->
+            val job = j.job
+            val start = job.fromDay
+            val target = job.historyFromDay
+            val cursor = prefs.historyCursor(job.id) ?: start
+            HorizontalDivider(color = Line)
+            Column(
+                Modifier.fillMaxWidth().clickable(enabled = start != null) { onPick(job) }.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(job.title, fontSize = 16.sp)
+                when {
+                    start == null -> Text("Sincronizza già tutto lo storico.", fontSize = 13.sp, color = Muted)
+                    target == null -> Text("Nessun dato storico. Tocca per scegliere da quando.", fontSize = 13.sp, color = Muted)
+                    else -> {
+                        val total = (start - target).coerceAtLeast(1)
+                        val doneDays = (start - (cursor ?: start)).coerceIn(0, total)
+                        LinearProgressIndicator(progress = { doneDays.toFloat() / total }, modifier = Modifier.fillMaxWidth())
+                        Text(
+                            if (doneDays >= total) "Completati: dal ${fmtDay(target)} al ${fmtDay(start)}"
+                            else "Fatti fino al ${fmtDay(cursor ?: start)} · obiettivo: ${fmtDay(target)} · mancano ${total - doneDays} giorni",
+                            fontSize = 13.sp, color = Muted,
+                        )
+                    }
+                }
+            }
+        }
+        HorizontalDivider(color = Line)
+    }
+
+    /** Ottimizzazione della batteria: senza eccezione Android può fermare le sincronizzazioni in background. */
+    @Composable
+    private fun BatteryPage() {
+        val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
+        val free = remember(tick) { pm.isIgnoringBatteryOptimizations(packageName) }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                if (free) "Sync-Health non è limitata dal risparmio energetico ✓" else "Sync-Health è limitata dal risparmio energetico",
+                fontSize = 16.sp, fontWeight = FontWeight.Medium,
+                color = if (free) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            )
+            Text(
+                "Per sincronizzare ogni 15 minuti anche con l'app chiusa, Android non deve mettere Sync-Health in pausa.",
+                fontSize = 14.sp, color = Muted,
+            )
+            if (!free) Button(onClick = {
+                runCatching {
+                    @android.annotation.SuppressLint("BatteryLife")
+                    val i = Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+                    startActivity(i)
+                }
+            }) { Text("Togli la limitazione") }
+            OutlinedButton(onClick = {
+                runCatching { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+            }) { Text("Impostazioni dell'app") }
+            HorizontalDivider(color = Line)
+            Text("In più, secondo il telefono:", fontWeight = FontWeight.Medium)
+            BATTERY_TIPS.forEach { (brand, tip) ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(brand, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text(tip, fontSize = 14.sp, color = Muted)
+                }
+            }
+        }
+    }
+
+    private val BATTERY_TIPS = listOf(
+        "Samsung" to "Impostazioni → Batteria → Limiti di utilizzo in background: togli Sync-Health dalle app in sospensione " +
+            "e aggiungila alle app mai in sospensione. In Impostazioni → App → Sync-Health → Batteria scegli «Senza limitazioni».",
+        "Xiaomi, Redmi, POCO" to "Impostazioni → App → Gestisci app → Sync-Health: attiva «Avvio automatico» e in " +
+            "«Risparmio energetico» scegli «Nessuna limitazione».",
+        "Huawei, Honor" to "Impostazioni → Batteria → Avvio app: disattiva la gestione automatica di Sync-Health e lascia " +
+            "attivi avvio automatico, avvio secondario ed esecuzione in background.",
+        "Google Pixel" to "Impostazioni → App → Sync-Health → Utilizzo della batteria dell'app: scegli «Senza restrizioni».",
+        "Altri (OnePlus, Oppo, Motorola…)" to "Cerca nelle impostazioni «batteria» o «avvio automatico» e togli ogni " +
+            "limitazione a Sync-Health. Su dontkillmyapp.com ci sono le istruzioni per ogni marca.",
+    )
+
+    /** Domande frequenti, una per riga: si apre toccandola. */
+    @Composable
+    private fun HelpPage() {
+        HELP.forEach { (q, a) ->
+            var open by remember { mutableStateOf(false) }
+            Column(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                Text(q, fontSize = 16.sp)
+                if (open) Text(a, fontSize = 14.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
+            }
+            HorizontalDivider(color = Line)
+        }
+        Column(Modifier.padding(16.dp)) {
+            OutlinedButton(onClick = { openInBrowser(Uri.parse("https://github.com/luke24-git/Sync-Health/issues")) }) {
+                Text("Segnala un altro problema")
+            }
+        }
+    }
+
+    private val HELP = listOf(
+        "I dati non vengono sincronizzati" to "Controlla in App collegate che sorgente e destinazioni siano collegate e, " +
+            "per Health Connect, che tutti i permessi siano concessi. Poi guarda il Registro: ogni elemento saltato ha il suo motivo.",
+        "Sincronizza solo quando apro l'app" to "Android sta mettendo Sync-Health in pausa per risparmiare batteria. " +
+            "Apri Batteria dal menu e togli la limitazione; segui anche le istruzioni per la marca del tuo telefono.",
+        "Mancano i dati vecchi" to "Le sincronizzazioni partono dal giorno prima della configurazione. Per i dati più " +
+            "vecchi apri Dati storici e scegli da quando partire: arrivano un po' alla volta.",
+        "Un giorno è incompleto o sbagliato" to "Nel menu della sincronizzazione scegli «Risincronizza un giorno»: i dati " +
+            "di quel giorno vengono riletti e scritti di nuovo, senza doppioni.",
+        "Un'app non compare tra le sorgenti" to "Sync-Health legge le app tramite Health Connect: apri l'app e collegala " +
+            "a Health Connect dalle sue impostazioni (Samsung Health: Impostazioni → Health Connect; Zepp: Profilo → " +
+            "Collega account di terze parti). Poi concedi a Sync-Health i permessi di lettura.",
+        "Strava chiede l'abbonamento" to "Per leggere gli allenamenti non serve: collega l'app Strava a Health Connect e " +
+            "scegli «Strava (app)» come sorgente. Le chiavi API servono solo per caricare attività su Strava.",
+        "I passi non coincidono tra le app" to "Più app possono contare i passi insieme (il telefono e l'orologio). In " +
+            "Health Connect, in Dati e accesso → Attività → Passi, metti in cima l'app che deve avere la priorità.",
+        "Ho dati doppi" to "Sync-Health controlla che un dato non sia già presente prima di scriverlo. Se un'altra app scrive " +
+            "gli stessi dati in Health Connect, scegli una sola sorgente per quel tipo di dato nella configurazione.",
+    )
+
+    @Composable
+    private fun AboutPage() {
+        val version = remember {
+            runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
+        }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Sync-Health $version", fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            Text(
+                "Gratuita e senza account. I dati passano dalla memoria dell'app e vengono salvati solo nelle app collegate.",
+                fontSize = 14.sp, color = Muted,
+            )
+            OutlinedButton(onClick = { openInBrowser(Uri.parse("https://github.com/luke24-git/Sync-Health")) }) { Text("Codice sorgente") }
         }
     }
 
@@ -810,62 +988,59 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun JobCard(j: JobUi, running: Boolean, scheduled: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
+    private fun JobCard(
+        j: JobUi, running: Boolean, scheduled: Boolean,
+        onEdit: () -> Unit, onDelete: () -> Unit, onResync: () -> Unit, onHistory: () -> Unit,
+    ) {
         val job = j.job
-        val testing = testingJob == job.id
-        val idle = !running && !scheduled && testingJob == null
+        val busy = running || testingJob == job.id
         val missing = JobRunner.requirement(this, prefs, job, granted)
-        var open by remember { mutableStateOf(false) }
-        Column(
-            Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+        var menu by remember { mutableStateOf(false) }
+        Row(
+            Modifier.fillMaxWidth().clickable { menu = true }.padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(job.title, fontWeight = FontWeight.Medium, fontSize = 16.sp)
-            val status = when {
-                testing -> "Prova in corso…"
-                running -> "Sincronizzazione in corso…"
-                scheduled && j.nextRunAt > System.currentTimeMillis() ->
-                    "In pausa: riprende da sola ${fmtWhen(j.nextRunAt)}, anche ad app chiusa."
-                scheduled -> "In attesa (parte appena c'è internet)…"
-                missing != null -> "Per partire: $missing"
-                else -> j.done.entries.joinToString(" · ") { "${Apps.label(it.key)}: ${it.value}" } +
-                    if (j.remaining > 0) " · da esaminare: ${j.remaining}" else ""
-            }
-            Text(
-                status, fontSize = 13.sp,
-                color = when {
-                    missing != null && !running && !scheduled && !testing -> MaterialTheme.colorScheme.error
-                    testing || running -> MaterialTheme.colorScheme.primary
-                    else -> Muted
-                },
-            )
-            if (testing || running) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
-            if (open) {
-                Text(describe(job) + " · saltati: ${j.skipped}", fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                    OutlinedButton(enabled = idle && missing == null, onClick = { runTest(job) }) { Text("Prova con 3") }
-                    Button(enabled = idle && missing == null, onClick = {
-                        prefs.appendLog("[${job.title}] Avviata")
-                        JobWorker.start(this@MainActivity, job.id)
-                        tick++
-                    }) { Text("Sincronizza") }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(job.title, fontWeight = FontWeight.Medium, fontSize = 16.sp)
+                val last = prefs.lastSync(job.id)
+                val status = when {
+                    testingJob == job.id -> "Risincronizzazione in corso…"
+                    running -> "Sincronizzazione in corso…"
+                    missing != null -> "Per partire: $missing"
+                    scheduled && j.nextRunAt > System.currentTimeMillis() -> "In pausa: riprende ${fmtWhen(j.nextRunAt)}"
+                    last > 0 -> "Ultima sincronizzazione: ${fmtWhen(last)}"
+                    else -> "In attesa della prima sincronizzazione"
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (running || scheduled) TextButton(onClick = {
-                        JobWorker.stop(this@MainActivity, job.id)
-                        prefs.appendLog("[${job.title}] Fermata")
-                        tick++
-                    }) { Text("Ferma") }
-                    TextButton(enabled = idle, onClick = onEdit) { Text("Modifica") }
-                    TextButton(enabled = idle, onClick = {
-                        prefs.clearJobState(job.id)
-                        prefs.appendLog("[${job.title}] Ricomincia da capo (senza creare doppioni)")
-                        tick++
-                    }) { Text("Da capo") }
-                    TextButton(enabled = idle, onClick = onDelete) { Text("Elimina") }
+                Text(
+                    status, fontSize = 13.sp,
+                    color = when {
+                        missing != null && !busy -> MaterialTheme.colorScheme.error
+                        busy -> MaterialTheme.colorScheme.primary
+                        else -> Muted
+                    },
+                )
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
+            }
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Opzioni", tint = Muted) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text("Modifica sincronizzazione") }, enabled = !busy, onClick = { menu = false; onEdit() })
+                    DropdownMenuItem(text = { Text("Risincronizza un giorno") }, enabled = !busy && missing == null, onClick = { menu = false; onResync() })
+                    DropdownMenuItem(text = { Text("Dati storici") }, enabled = job.fromDay != null, onClick = { menu = false; onHistory() })
+                    DropdownMenuItem(text = { Text("Elimina") }, enabled = !busy, onClick = { menu = false; onDelete() })
                 }
             }
         }
+    }
+
+    /** Risincronizza un solo giorno, anche se era già stato fatto (le destinazioni evitano i doppioni). */
+    private fun resyncDay(job: SyncJob, day: Long) = lifecycleScope.launch {
+        testingJob = job.id
+        prefs.appendLog("[${job.title}] Risincronizzazione del ${fmtDay(day)}…")
+        val r = JobRunner.run(this@MainActivity, job.copy(fromDay = day, untilDay = day, auto = false), ignoreDone = true)
+        if (r.error == null && r.waitSec == 0L) prefs.appendLog("[${job.title}] Risincronizzato il ${fmtDay(day)}: ${r.synced} elementi")
+        testingJob = null
+        tick++
     }
 
     private fun describe(job: SyncJob): String {
@@ -886,134 +1061,249 @@ class MainActivity : ComponentActivity() {
     private fun folderName(uri: String?) =
         uri?.let { Uri.parse(it).lastPathSegment?.substringAfter(':')?.ifBlank { "cartella principale" } ?: "cartella" }
 
+    /** Passo 1: l'app da cui leggere. */
+    @Composable
+    private fun SourceStep(job: SyncJob, set: (SyncJob) -> Unit) {
+        val options = remember(hcApps) { sourceOptions() }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            options.forEach { o ->
+                RadioRow(o.name, job.source == o.ref, o.note) {
+                    // Cambiando sorgente principale si tolgono le sorgenti per tipo uguali alla nuova
+                    set(job.copy(source = o.ref, sourceName = o.name, typeSources = job.typeSources.filterValues { it != o.ref }).sanitized())
+                }
+            }
+            if (hcApps == null && hcStatus == HealthConnectClient.SDK_AVAILABLE) Text(
+                "Concedi i permessi di Health Connect per vedere tutte le app che ci scrivono.",
+                fontSize = 12.sp, color = Muted,
+            )
+            if (job.source?.kind == Kind.FILES) FolderRow("Cartella", job.importFolder) {
+                pickFolder { uri -> set(job.copy(importFolder = uri.toString())) }
+            }
+        }
+    }
+
+    /** Passo 2: dove scrivere. */
+    @Composable
+    private fun DestStep(job: SyncJob, set: (SyncJob) -> Unit) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val destinations = listOf(
+                Triple(AppRef.HEALTH_CONNECT, "Samsung Health e Health Connect", "da lì leggono Samsung Health e le altre app collegate"),
+                Triple(AppRef.STRAVA, "Strava", "solo allenamenti; servono le chiavi API (abbonamento Strava)"),
+                Triple(AppRef.INTERVALS, "Intervals.icu", "allenamenti in FIT e valori giornalieri: peso, HRV, passi…"),
+                Triple(AppRef.FILES, "File (cartella o Google Drive)", "allenamenti in FIT, TCX, GPX o KML e riepiloghi CSV"),
+            )
+            destinations.forEach { (ref, label, note) ->
+                val why = job.whyNot(ref)
+                CheckRow(label, ref in job.destinations, enabled = why == null, note = why ?: note) { on ->
+                    set(job.copy(destinations = if (on) job.destinations + ref else job.destinations - ref))
+                }
+            }
+            if (AppRef.FILES in job.destinations) {
+                FolderRow("Salva in", job.exportFolder) {
+                    pickFolder { uri -> set(job.copy(exportFolder = uri.toString())) }
+                }
+                Text(
+                    "Per Google Drive scegli Drive nel selettore delle cartelle, se il telefono lo mostra.",
+                    fontSize = 12.sp, color = Muted, modifier = Modifier.padding(start = 8.dp),
+                )
+                if (DataType.WORKOUTS in job.types) {
+                    Text("Allenamenti in formato:", fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
+                    WorkoutFormat.entries.forEach { f ->
+                        CheckRow(f.label, f in job.formats, note = f.note) { on ->
+                            val next = if (on) job.formats + f else job.formats - f
+                            if (next.isNotEmpty()) set(job.copy(formats = next))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Passo 3: quali dati, ognuno con la sua sorgente (di solito quella principale). */
+    @Composable
+    private fun TypesStep(job: SyncJob, set: (SyncJob) -> Unit) {
+        val options = remember(hcApps) { sourceOptions() }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row {
+                TextButton(onClick = {
+                    set(job.copy(types = DataType.entries.filter { t -> job.sourceOf(t)?.let { t in Apps.types(it) } != false }.toSet()))
+                }) { Text("Tutto") }
+                TextButton(onClick = { set(job.copy(types = emptySet())) }) { Text("Niente") }
+            }
+            DataType.entries.forEach { t ->
+                if (t == DataType.entries.first { it.group == t.group }) Text(
+                    t.group.label, fontWeight = FontWeight.Medium, fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                val src = job.sourceOf(t)
+                val srcName = src?.let { s -> options.firstOrNull { it.ref == s }?.name ?: Apps.label(s) } ?: ""
+                val fromSource = src == null || t in Apps.types(src)
+                val toDest = job.destinations.isEmpty() || job.destinations.any { t in Apps.types(it) }
+                val note = when {
+                    !fromSource -> "$srcName non ha questo dato: scegli un'altra sorgente"
+                    !toDest -> "nessuna delle destinazioni scelte lo accetta"
+                    src?.kind == Kind.HEALTH_CONNECT && hcApps?.get(src.pkg)?.contains(t) == false -> "da $srcName · nessun dato trovato finora"
+                    else -> "da $srcName"
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        CheckRow(t.label, t in job.types && fromSource && toDest, enabled = fromSource && toDest, note = note) { on ->
+                            set(job.copy(types = if (on) job.types + t else job.types - t))
+                        }
+                    }
+                    if (job.source != null) {
+                        var open by remember { mutableStateOf(false) }
+                        Box {
+                            TextButton(onClick = { open = true }) { Text("Sorgente", fontSize = 12.sp) }
+                            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                                options.filter { t in Apps.types(it.ref) && it.ref.kind != Kind.FILES }.forEach { o ->
+                                    DropdownMenuItem(
+                                        text = { Text((if (o.ref == src) "✓ " else "") + o.name) },
+                                        onClick = {
+                                            open = false
+                                            val ts = if (o.ref == job.source) job.typeSources - t else job.typeSources + (t to o.ref)
+                                            set(job.copy(typeSources = ts, types = job.types + t))
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (DataType.WORKOUTS in job.types) {
+                Heading("Quali allenamenti")
+                val f = job.filter
+                CheckRow("Tutti gli sport", f.families.isEmpty()) { on ->
+                    if (on) set(job.copy(filter = f.copy(families = emptySet())))
+                }
+                SportFamily.entries.forEach { fam ->
+                    CheckRow(fam.label, fam in f.families) { on ->
+                        set(job.copy(filter = f.copy(families = if (on) f.families + fam else f.families - fam)))
+                    }
+                }
+                NumberField("Durata minima (minuti)", if (f.minMinutes > 0) f.minMinutes.toString() else "") { txt ->
+                    set(job.copy(filter = job.filter.copy(minMinutes = txt.filter(Char::isDigit).take(4).toIntOrNull() ?: 0)))
+                }
+                NumberField("Distanza minima (km)", if (f.minKm > 0) WorkoutFilter.fmtKm(f.minKm) else "", decimal = true) { txt ->
+                    val km = txt.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it in 0.0..10_000.0 } ?: 0.0
+                    set(job.copy(filter = job.filter.copy(minKm = km)))
+                }
+            }
+        }
+    }
+
+    /** Nuova configurazione: parte dal giorno prima dell'installazione e continua in automatico. */
+    private fun newJob() = SyncJob(fromDay = prefs.installDay - 1, untilDay = null, auto = true)
+
+    /** Salva una configurazione e la avvia subito. */
+    private fun saveJob(edited: SyncJob, old: SyncJob?) {
+        val saved = edited.copy(
+            auto = true, untilDay = null,
+            types = edited.types.filter { t -> edited.sourceOf(t)?.let { t in Apps.types(it) } == true }.toSet(),
+            typeSources = edited.typeSources.filterKeys { it in edited.types },
+        )
+        // Se cambiano sorgenti, dati o periodo, gli elementi saltati o vuoti vanno riesaminati
+        if (old != null && old.copy(destinations = saved.destinations) != saved) {
+            prefs.setSkipped(saved.id, emptySet())
+            prefs.setEmpty(saved.id, emptySet())
+        }
+        prefs.saveJob(saved)
+        prefs.setRemaining(saved.id, -1)
+        AutoSyncWorker.update(this)
+        if (old == null) prefs.appendLog("[${saved.title}] Creata: sincronizza dal ${fmtDay(saved.fromDay ?: prefs.installDay)}, poi ogni 15 minuti")
+        JobWorker.start(this, saved.id)
+        tick++
+    }
+
     @Composable
     private fun JobEditor(initial: SyncJob, isNew: Boolean, onDismiss: () -> Unit, onSave: (SyncJob) -> Unit) {
         var job by remember { mutableStateOf(initial) }
-        var picking by remember { mutableStateOf<String?>(null) }
-        val options = remember(hcApps) { sourceOptions() }
-
         AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(if (isNew) "Nuova sincronizzazione" else "Modifica sincronizzazione") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Heading("1. Da dove leggere")
-                    options.forEach { o ->
-                        RadioRow(o.name, job.source == o.ref, o.note) {
-                            job = job.copy(source = o.ref, sourceName = o.name).sanitized()
-                        }
-                    }
-                    if (hcApps == null && hcStatus == HealthConnectClient.SDK_AVAILABLE) Text(
-                        "Concedi i permessi di Health Connect per vedere tutte le app che ci scrivono.",
-                        fontSize = 12.sp,
-                    )
-                    if (job.source?.kind == Kind.FILES) FolderRow("Cartella", job.importFolder) {
-                        pickFolder { uri -> job = job.copy(importFolder = uri.toString()) }
-                    }
-
-                    Heading("2. Dove scrivere")
-                    val destinations = listOf(
-                        Triple(AppRef.HEALTH_CONNECT, "Samsung Health e Health Connect", "da lì leggono Samsung Health e le altre app collegate"),
-                        Triple(AppRef.STRAVA, "Strava", "solo allenamenti, con battito e percorso GPS"),
-                        Triple(AppRef.INTERVALS, "Intervals.icu", "allenamenti in FIT e valori giornalieri: peso, HRV, passi…"),
-                        Triple(AppRef.FILES, "File", "TCX, GPX o FIT per gli allenamenti e CSV per gli altri dati, in una cartella"),
-                    )
-                    destinations.forEach { (ref, label, note) ->
-                        val why = job.whyNot(ref)
-                        CheckRow(label, ref in job.destinations, enabled = why == null, note = why ?: note) { on ->
-                            job = job.copy(destinations = if (on) job.destinations + ref else job.destinations - ref)
-                        }
-                    }
-                    CheckRow("Zepp", false, enabled = false, note = "Zepp non accetta dati da altre app") {}
-                    if (AppRef.FILES in job.destinations) {
-                        FolderRow("Salva in", job.exportFolder) {
-                            pickFolder { uri -> job = job.copy(exportFolder = uri.toString()) }
-                        }
-                        if (DataType.WORKOUTS in job.types) {
-                            Text("Allenamenti in formato:", fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
-                            WorkoutFormat.entries.forEach { f ->
-                                CheckRow(f.label, f in job.formats, note = f.note) { on ->
-                                    val next = if (on) job.formats + f else job.formats - f
-                                    if (next.isNotEmpty()) job = job.copy(formats = next)
-                                }
-                            }
-                        }
-                    }
-
-                    Heading("3. Cosa sincronizzare")
-                    val src = job.source
-                    Row {
-                        TextButton(onClick = { job = job.copy(types = DataType.entries.filter { src == null || it in Apps.types(src) }.toSet()) }) { Text("Tutto") }
-                        TextButton(onClick = { job = job.copy(types = emptySet()) }) { Text("Niente") }
-                    }
-                    DataType.entries.forEach { t ->
-                        if (t == DataType.entries.first { it.group == t.group }) Text(
-                            t.group.label, fontWeight = FontWeight.Medium, fontSize = 13.sp,
-                            modifier = Modifier.padding(top = 6.dp),
-                        )
-                        val fromSource = src == null || t in Apps.types(src)
-                        val toDest = job.destinations.isEmpty() || job.destinations.any { t in Apps.types(it) }
-                        val note = when {
-                            !fromSource -> if (src?.kind == Kind.STRAVA) "${job.sourceLabel} ha solo allenamenti"
-                                else "${job.sourceLabel} non ha questo dato"
-                            !toDest -> "nessuna delle destinazioni scelte lo accetta"
-                            src?.kind == Kind.HEALTH_CONNECT && hcApps?.get(src.pkg)?.contains(t) == false -> "nessun dato trovato finora"
-                            else -> null
-                        }
-                        CheckRow(t.label, t in job.types && fromSource && toDest, enabled = fromSource && toDest, note = note) { on ->
-                            job = job.copy(types = if (on) job.types + t else job.types - t)
-                        }
-                    }
-
-                    if (DataType.WORKOUTS in job.types) {
-                        Heading("Quali allenamenti")
-                        val f = job.filter
-                        CheckRow("Tutti gli sport", f.families.isEmpty()) { on ->
-                            if (on) job = job.copy(filter = f.copy(families = emptySet()))
-                        }
-                        SportFamily.entries.forEach { fam ->
-                            CheckRow(fam.label, fam in f.families) { on ->
-                                job = job.copy(filter = f.copy(families = if (on) f.families + fam else f.families - fam))
-                            }
-                        }
-                        NumberField("Durata minima (minuti)", if (f.minMinutes > 0) f.minMinutes.toString() else "") { txt ->
-                            job = job.copy(filter = job.filter.copy(minMinutes = txt.filter(Char::isDigit).take(4).toIntOrNull() ?: 0))
-                        }
-                        NumberField("Distanza minima (km)", if (f.minKm > 0) WorkoutFilter.fmtKm(f.minKm) else "", decimal = true) { txt ->
-                            val km = txt.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it in 0.0..10_000.0 } ?: 0.0
-                            job = job.copy(filter = job.filter.copy(minKm = km))
-                        }
-                    }
-
-                    Heading("4. Quali dati")
-                    RadioRow("Solo quelli passati (una volta)", !job.auto) {
-                        job = job.copy(auto = false, untilDay = job.untilDay ?: LocalDate.now().toEpochDay())
-                    }
-                    RadioRow("Anche i nuovi, in automatico ogni 15 minuti", job.auto) {
-                        job = job.copy(auto = true, untilDay = null, fromDay = job.fromDay ?: LocalDate.now().toEpochDay())
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Dal", Modifier.width(40.dp))
-                        OutlinedButton(onClick = { picking = "from" }) { Text(job.fromDay?.let(::fmtDay) ?: "inizio dello storico") }
-                        if (job.fromDay != null) TextButton(onClick = { job = job.copy(fromDay = null) }) { Text("Tutto") }
-                    }
-                    if (!job.auto) Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Al", Modifier.width(40.dp))
-                        OutlinedButton(onClick = { picking = "until" }) { Text(job.untilDay?.let(::fmtDay) ?: "oggi") }
-                    }
+                    Heading("Sorgente")
+                    SourceStep(job) { job = it }
+                    Heading("Destinazioni")
+                    DestStep(job) { job = it }
+                    Heading("Dati")
+                    TypesStep(job) { job = it }
                     job.problem()?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
                 }
             },
             confirmButton = { TextButton(enabled = job.problem() == null, onClick = { onSave(job) }) { Text("Salva") } },
             dismissButton = { TextButton(onClick = onDismiss) { Text("Annulla") } },
         )
+    }
 
-        picking?.let { which ->
-            DateDialog(
-                initialDay = (if (which == "from") job.fromDay else job.untilDay) ?: LocalDate.now().toEpochDay(),
-                onDismiss = { picking = null },
-                onPicked = { day -> job = if (which == "from") job.copy(fromDay = day) else job.copy(untilDay = day) },
-            )
+    /** Configurazione guidata del primo avvio: sorgente, destinazioni, dati. */
+    @Composable
+    private fun Wizard(onDone: () -> Unit) {
+        var step by remember { mutableIntStateOf(0) }
+        var job by remember { mutableStateOf(newJob()) }
+        val titles = listOf("Da quale app leggere i dati?", "In quali app scriverli?", "Quali dati sincronizzare?")
+        BackHandler(enabled = step > 0) { step-- }
+        Scaffold(
+            containerColor = Color.White,
+            topBar = { TopBar("Configurazione", if (step > 0) ({ step-- }) else null) {} },
+            bottomBar = {
+                Column {
+                    HorizontalDivider(color = Line)
+                    Row(
+                        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(onClick = { prefs.onboarded = true; onDone() }) { Text("Salta") }
+                        Spacer(Modifier.weight(1f))
+                        Text("${step + 1} di 3", fontSize = 13.sp, color = Muted)
+                        Spacer(Modifier.width(16.dp))
+                        val ok = when (step) {
+                            0 -> job.source != null && (job.source?.kind != Kind.FILES || job.importFolder != null)
+                            1 -> job.destinations.isNotEmpty() && (AppRef.FILES !in job.destinations || job.exportFolder != null)
+                            else -> job.problem() == null
+                        }
+                        Button(enabled = ok, onClick = {
+                            if (step < 2) {
+                                if (step == 1 && job.types == setOf(DataType.WORKOUTS)) {
+                                    // Di serie tutti i dati che la sorgente ha e le destinazioni accettano
+                                    val src = job.source!!
+                                    job = job.copy(types = DataType.entries.filter { t ->
+                                        t in Apps.types(src) && job.destinations.any { t in Apps.types(it) }
+                                    }.toSet())
+                                }
+                                step++
+                            } else {
+                                prefs.onboarded = true
+                                saveJob(job, null)
+                                val all = HcPermissions.all(this@MainActivity)
+                                if (hcStatus == HealthConnectClient.SDK_AVAILABLE && !granted.containsAll(all)) permissionLauncher.launch(all)
+                                onDone()
+                            }
+                        }) { Text(if (step < 2) "Avanti" else "Fine") }
+                    }
+                }
+            },
+        ) { pad ->
+            Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+                Text(titles[step], fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(12.dp))
+                when (step) {
+                    0 -> SourceStep(job) { job = it }
+                    1 -> DestStep(job) { job = it }
+                    else -> {
+                        Text(
+                            "La sincronizzazione parte dal ${fmtDay(job.fromDay ?: prefs.installDay)} e poi continua da sola " +
+                                "ogni 15 minuti. I dati più vecchi si aggiungono da Dati storici.",
+                            fontSize = 13.sp, color = Muted,
+                        )
+                        TypesStep(job) { job = it }
+                        job.problem()?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+                    }
+                }
+            }
         }
     }
 

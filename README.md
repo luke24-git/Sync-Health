@@ -43,7 +43,7 @@ ciascuna.
 | Samsung Health e Health Connect | tutti | in Health Connect, da cui leggono Samsung Health e le altre app collegate |
 | Strava | allenamenti | caricamento con battito e percorso GPS |
 | Intervals.icu | gli stessi della sorgente Intervals.icu | allenamenti come file FIT, gli altri dati come valori del giorno |
-| File | tutti | per ogni allenamento un file TCX, GPX o FIT (scegli tu, anche più di uno); un CSV per tipo di dati e mese |
+| File (cartella o Google Drive) | tutti | per ogni allenamento un file TCX, GPX, FIT o KML (scegli tu, anche più di uno); un CSV per tipo di dati e mese |
 
 - **Zepp** compare tra le destinazioni ma non si può scegliere: Zepp non accetta dati da altre app.
 - **Oura, Polar e Withings** sono solo sorgenti: le loro API permettono di leggere i dati ma non
@@ -62,25 +62,32 @@ corporeo, pressione, ossigeno e glicemia, in entrambe le direzioni.
 
 ## Come si usa
 
-La schermata principale elenca le sincronizzazioni: tocca una riga per vederne i dettagli e i
-comandi. Dal menu **⋮** in alto si aprono **App collegate** (Health Connect, Strava,
-Intervals.icu, Oura, Polar, Withings, ognuna con il suo stato e la sua pagina) e **Registro**.
+Al primo avvio una **configurazione guidata** in tre passi chiede:
+1. **Da dove leggere**: un'app, Strava, Intervals.icu, Oura, Polar, Withings o una cartella di
+   file.
+2. **Dove scrivere**: una o più destinazioni. Per **File** (una cartella del telefono, oppure
+   Google Drive se il selettore di Android lo propone) scegli anche i formati degli allenamenti:
+   TCX, GPX, FIT, KML.
+3. **Cosa sincronizzare**: i tipi di dati compatibili sono già spuntati. Per ogni tipo puoi
+   scegliere una **sorgente diversa** (per esempio passi da Samsung Health e HRV da Oura). Con gli
+   allenamenti, in **Quali allenamenti** puoi scegliere gli sport e una durata o una distanza
+   minima.
 
-1. Premi **+** in basso a destra e scegli:
-   1. **Da dove leggere**: un'app, Strava, Intervals.icu, Oura, Polar, Withings o una cartella di
-      file.
-   2. **Dove scrivere**: una o più destinazioni. Per **File** scegli anche i formati degli
-      allenamenti: TCX, GPX, FIT.
-   3. **Cosa sincronizzare**: i tipi di dati, divisi per gruppo (pulsanti **Tutto** e **Niente**
-      per fare prima). Con gli allenamenti, in **Quali allenamenti** puoi scegliere gli sport e una
-      durata o una distanza minima.
-   4. **Quali dati**: **Solo quelli passati (una volta)**, con le date **Dal** e **Al**, oppure
-      **Anche i nuovi, in automatico ogni 15 minuti** (il minimo che Android consente; con il
-      telefono in risparmio energetico può passare qualche minuto in più).
-2. Premi **Salva**, tocca la sincronizzazione e premi **Prova con 3**: l'app copia il più vecchio, il più recente e uno a metà.
-   Controlla il risultato nell'app di destinazione; può servire qualche minuto.
-3. Se va bene, premi **Sincronizza**. Puoi chiudere l'app: continua da sola e, se Strava blocca
-   temporaneamente le richieste, riprende quando il limite si azzera.
+Premi **Fine**: la sincronizzazione parte subito e poi continua da sola ogni 15 minuti (il minimo
+che Android consente), anche con l'app chiusa. Parte dal giorno prima della configurazione; per i
+dati più vecchi usa **Dati storici**.
+
+La schermata principale elenca le sincronizzazioni con l'ora dell'ultima; **+** ne aggiunge
+un'altra. Dal menu **⋮** in alto si aprono:
+
+- **App collegate**: Health Connect, Strava, Intervals.icu, Oura, Polar, Withings, ognuna con il
+  suo stato e la sua pagina.
+- **Dati storici**: scegli da quale giorno recuperare i dati vecchi; arrivano 7 giorni a ogni giro,
+  andando indietro nel tempo, con una barra di avanzamento.
+- **Batteria**: toglie la limitazione del risparmio energetico e spiega cosa fare su Samsung,
+  Xiaomi, Huawei, Pixel e altri.
+- **Centro assistenza**: risposte ai problemi più comuni e il link per segnalarne altri.
+- **Registro** e **Informazioni**.
 
 Esempi:
 
@@ -96,11 +103,12 @@ Esempi:
   `activities`) o le attività esportate da Garmin, Polar, Suunto, COROS e Huawei. Gli archivi .zip
   vanno estratti prima.
 
-Pulsanti di una sincronizzazione:
+Menu **⋮** di una sincronizzazione:
 
-- **Ferma**: interrompe. Rilanciandola, riparte da dove era rimasta.
-- **Modifica**: cambia sorgente, destinazioni, dati o date.
-- **Da capo**: dimentica cosa è già stato copiato e ricomincia, senza creare doppioni.
+- **Modifica sincronizzazione**: cambia sorgenti, destinazioni o dati.
+- **Risincronizza un giorno**: ricopia tutti i dati di un giorno scelto, per esempio se era
+  incompleto. Non crea doppioni.
+- **Dati storici**: recupera i dati prima della configurazione.
 - **Elimina**: toglie la sincronizzazione. I dati già copiati restano dove sono.
 
 ### Niente doppioni
@@ -241,12 +249,12 @@ di RAM e circa 8 GB liberi sul disco.
 4. Lo script crea il telefono virtuale **Sync-Health**, lo avvia, installa l'ultima release
    dell'app, copia i file di esempio in `Download/sync-health-esempi` e apre l'app.
 5. Nell'app:
-   1. Dal menu **⋮** apri **App collegate** → **Health Connect**, premi **Concedi permessi** e
-      consenti tutto.
-   2. Torna indietro, premi **+**, scegli **File** e la cartella
-      `Download/sync-health-esempi` (**Usa questa cartella**, poi **Consenti**).
-   3. In **Dove scrivere** scegli **Samsung Health e Health Connect**, in **Cosa sincronizzare**
-      premi **Tutto**, poi **Salva** e **Sincronizza**.
+   1. Nella configurazione guidata scegli **File** e la cartella `Download/sync-health-esempi`
+      (**Usa questa cartella**, poi **Consenti**), premi **Avanti**.
+   2. In **Dove scrivere** scegli **Samsung Health e Health Connect**, **Avanti**.
+   3. Lascia i dati spuntati e premi **Fine**, poi consenti tutti i permessi di Health Connect.
+   4. I file di esempio sono di maggio 2025: dal menu **⋮** apri **Dati storici**, tocca la
+      sincronizzazione e scegli il 1° maggio 2025.
 
 Il registro della sincronizzazione mostra cosa è stato copiato. Nell'emulatore Samsung Health non
 c'è: i dati arrivano in Health Connect, da cui Samsung Health li legge su un telefono vero.
@@ -336,7 +344,7 @@ I file CSV che l'app salva hanno questo stesso formato, quindi si possono anche 
 - **Percorsi GPS**: quando la sorgente è un'app di Health Connect, Health Connect di solito non
   permette di leggere i percorsi GPS scritti da altre app. Gli altri dati vengono copiati.
 - **Quanto indietro legge Samsung Health**: Samsung non documenta fino a quanto indietro importa i
-  dati vecchi da Health Connect. **Prova con 3** serve a verificarlo: il più vecchio compare?
+  dati vecchi da Health Connect: dopo **Dati storici** controlla che i giorni più vecchi compaiano.
 - **App non collegabili direttamente**: Garmin, Huawei, Suunto e COROS danno accesso alle loro API
   solo a partner approvati, e lo stesso vale per la scrittura diretta in Samsung Health. Se la loro
   app scrive in Health Connect, la trovi tra le sorgenti. Altrimenti esporta i file delle attività e
@@ -349,9 +357,7 @@ I file CSV che l'app salva hanno questo stesso formato, quindi si possono anche 
 - **Polar** rende disponibili tramite API solo gli allenamenti caricati su Flow negli ultimi 30
   giorni, e solo da quando hai collegato l'account. Conviene impostare la sincronizzazione in
   automatico. Per lo storico più vecchio esporta i file da Polar Flow e usa la sorgente **File**.
-- **Oura e Withings**: se scegli tutto lo storico, i valori giornalieri vengono letti dagli ultimi
-  tre anni. Per andare più indietro imposta la data **Dal**.
-- **GPX** contiene solo il percorso: per gli allenamenti senza GPS il file GPX non viene creato
+- **GPX e KML** contengono solo il percorso: per gli allenamenti senza GPS non vengono creati
   (TCX e FIT sì).
 - **Uso personale**: Client ID e Client Secret dei servizi, i loro token e la chiave di
   Intervals.icu restano sul telefono, nelle preferenze private dell'app.

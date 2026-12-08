@@ -9,13 +9,43 @@ import kotlin.math.roundToLong
 enum class WorkoutFormat(val label: String, val ext: String, val mime: String, val note: String) {
     TCX("TCX", "tcx", "application/vnd.garmin.tcx+xml", "Garmin Connect, Strava, Runalyze"),
     GPX("GPX", "gpx", "application/gpx+xml", "percorso GPS con battito, per mappe e Komoot (solo con GPS)"),
-    FIT("FIT", "fit", "application/vnd.ant.fit", "il formato degli orologi: Garmin, Intervals.icu, TrainingPeaks");
+    FIT("FIT", "fit", "application/vnd.ant.fit", "il formato degli orologi: Garmin, Intervals.icu, TrainingPeaks"),
+    KML("KML", "kml", "application/vnd.google-earth.kml+xml", "percorso per Google Earth e Google My Maps (solo con GPS)");
 
     fun build(w: Workout): ByteArray? = when (this) {
         TCX -> Tcx.build(w).toByteArray(Charsets.UTF_8)
         GPX -> Gpx.build(w)?.toByteArray(Charsets.UTF_8)
         FIT -> FitWriter.build(w)
+        KML -> Kml.build(w)?.toByteArray(Charsets.UTF_8)
     }
+}
+
+/** File KML: il percorso come traccia con i tempi (gx:Track), leggibile da Google Earth e My Maps. */
+object Kml {
+    /** null senza percorso GPS. */
+    fun build(w: Workout): String? {
+        val route = w.route.filter { it.t in 0..w.elapsedSec && it.lat in -90.0..90.0 && it.lng in -180.0..180.0 }
+            .distinctBy { it.t }.sortedBy { it.t }
+        if (route.size < 2) return null
+        val iso = DateTimeFormatter.ISO_INSTANT
+        val sb = StringBuilder()
+        sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+        sb.append("<kml xmlns=\"http://www.opengis.net/kml/2.2\" xmlns:gx=\"http://www.google.com/kml/ext/2.2\">\n<Document>\n")
+        sb.append("<name>${escape(w.name)}</name>\n")
+        sb.append("<Style id=\"traccia\"><LineStyle><color>ffd96f1e</color><width>4</width></LineStyle></Style>\n")
+        sb.append("<Placemark><name>${escape(w.name)}</name>")
+        sb.append("<description>${escape(w.sport.label)} · ${String.format(Locale.US, "%.2f", w.distanceM / 1000)} km</description>")
+        sb.append("<styleUrl>#traccia</styleUrl>\n<gx:Track><altitudeMode>clampToGround</altitudeMode>\n")
+        for (p in route) sb.append("<when>${iso.format(w.start.plusSeconds(p.t.toLong()))}</when>\n")
+        for (p in route) {
+            val alt = p.alt?.takeIf { !it.isNaN() } ?: 0.0
+            sb.append("<gx:coord>${p.lng} ${p.lat} ${String.format(Locale.US, "%.1f", alt)}</gx:coord>\n")
+        }
+        sb.append("</gx:Track></Placemark>\n</Document>\n</kml>\n")
+        return sb.toString()
+    }
+
+    private fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 }
 
 /** File GPX: il percorso GPS, con altitudine e battito (estensione Garmin). */

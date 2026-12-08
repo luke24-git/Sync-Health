@@ -30,14 +30,39 @@ class JobWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, p
         when {
             r.waitSec > 0 -> scheduleNext(applicationContext, id, r.waitSec)
             r.retry -> scheduleNext(applicationContext, id, 15 * 60)
-            r.error == null && r.remaining <= 0 && !job.auto -> prefs.appendLog("[${job.title}] Completata ✓")
+            r.error == null -> {
+                prefs.setLastSync(id, System.currentTimeMillis())
+                if (r.remaining <= 0 && !job.auto) prefs.appendLog("[${job.title}] Completata ✓")
+                historyStep(prefs, job)
+            }
         }
         return Result.success()
+    }
+
+    /**
+     * Dati storici a blocchi: a ogni giro, dopo i dati recenti, si va indietro di [HISTORY_DAYS] giorni
+     * fino al giorno scelto. Il blocco avanza solo se è stato completato.
+     */
+    private suspend fun historyStep(prefs: Prefs, job: SyncJob) {
+        val target = job.historyFromDay ?: return
+        val start = job.fromDay ?: return
+        val cursor = prefs.historyCursor(job.id) ?: start
+        if (cursor <= target) return
+        val from = maxOf(target, cursor - HISTORY_DAYS)
+        val r = JobRunner.run(applicationContext, job.copy(fromDay = from, untilDay = cursor - 1, auto = false))
+        if (r.error == null && r.waitSec == 0L && r.remaining <= 0) {
+            prefs.setHistoryCursor(job.id, from)
+            if (from == target) prefs.appendLog("[${job.title}] Dati storici completati ✓")
+        } else if (r.waitSec > 0) {
+            scheduleNext(applicationContext, job.id, r.waitSec)
+        }
     }
 
     companion object {
         const val TAG = "sync-job"
         private const val KEY_JOB = "job"
+        /** Giorni di dati storici per ogni giro. */
+        const val HISTORY_DAYS = 7L
 
         fun tagFor(id: String) = "job-$id"
 

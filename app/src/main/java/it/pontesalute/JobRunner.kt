@@ -31,8 +31,18 @@ object JobRunner {
     private val CLOUDS = setOf(Kind.OURA, Kind.POLAR, Kind.WITHINGS)
     private fun usesIntervals(job: SyncJob) = job.source?.kind == Kind.INTERVALS || AppRef.INTERVALS in job.destinations
 
-    /** Cosa manca per poter eseguire la sincronizzazione (null = si può). */
+    /** Una parte con le sole destinazioni compatibili con la sua sorgente. */
+    private fun partsOf(job: SyncJob) = job.parts().map { p -> p.copy(destinations = p.destinations.filter { p.whyNot(it) == null }.toSet()) }
+        .filter { it.destinations.isNotEmpty() && it.types.isNotEmpty() }
+
+    /** Cosa manca per poter eseguire la sincronizzazione (null = si può), per tutte le sue sorgenti. */
     fun requirement(context: Context, prefs: Prefs, job: SyncJob, granted: Set<String>): String? {
+        job.problem()?.let { return it }
+        if (job.typeSources.isEmpty()) return partRequirement(context, prefs, job, granted)
+        return partsOf(job).firstNotNullOfOrNull { partRequirement(context, prefs, it, granted) }
+    }
+
+    private fun partRequirement(context: Context, prefs: Prefs, job: SyncJob, granted: Set<String>): String? {
         job.problem()?.let { return it }
         val src = job.source!!
         return when {
@@ -61,12 +71,34 @@ object JobRunner {
         maxSynced: Int = Int.MAX_VALUE,
         maxChecks: Int = Int.MAX_VALUE,
         spread: Boolean = false,
+        ignoreDone: Boolean = false,
+    ): RunResult {
+        if (job.typeSources.isEmpty()) return runPart(context, job, maxSynced, maxChecks, spread, ignoreDone, job.title)
+        // Una parte per sorgente; il totale è la somma. Ci si ferma al primo errore o limite.
+        var total = RunResult(0, 0, 0)
+        for (part in partsOf(job)) {
+            val r = runPart(context, part, maxSynced, maxChecks, spread, ignoreDone, job.title)
+            total = RunResult(total.synced + r.synced, total.skipped + r.skipped, total.remaining + r.remaining, r.waitSec, r.error, r.retry)
+            if (r.error != null || r.waitSec > 0) return total
+        }
+        Prefs(context).setRemaining(job.id, total.remaining)
+        return total
+    }
+
+    private suspend fun runPart(
+        context: Context,
+        job: SyncJob,
+        maxSynced: Int,
+        maxChecks: Int,
+        spread: Boolean,
+        ignoreDone: Boolean,
+        logTitle: String,
     ): RunResult {
         val prefs = Prefs(context)
         var synced = 0
         var skippedCount = 0
         var remaining = prefs.remaining(job.id)
-        fun log(msg: String) = prefs.appendLog("[${job.title}] $msg")
+        fun log(msg: String) = prefs.appendLog("[$logTitle] $msg")
         fun result(error: String? = null, retry: Boolean = false, waitSec: Long = 0): RunResult {
             error?.let { log("Errore: $it") }
             return RunResult(synced, skippedCount, remaining, waitSec, error, retry)
@@ -74,7 +106,7 @@ object JobRunner {
 
         val granted = if (usesHc(job) && HcPermissions.sdkStatus(context) == HealthConnectClient.SDK_AVAILABLE)
             HcPermissions.granted(context) else emptySet()
-        requirement(context, prefs, job, granted)?.let { return result(it) }
+        partRequirement(context, prefs, job, granted)?.let { return result(it) }
 
         val src = job.source!!
         val api = StravaApi(prefs)
@@ -106,9 +138,16 @@ object JobRunner {
         val after = job.fromDay?.let { LocalDate.ofEpochDay(it).atStartOfDay(zone).toInstant() } ?: Instant.EPOCH
         val before = job.untilDay?.let { LocalDate.ofEpochDay(it).plusDays(1).atStartOfDay(zone).toInstant() }
             ?: Instant.now().plus(1, ChronoUnit.DAYS)
-        val done = destinations.associateWith { prefs.done(job.id, it.ref).toMutableSet() }
-        val skipped = prefs.skipped(job.id).toMutableSet()
-        val empty = prefs.empty(job.id).toMutableSet()
+        // Risincronizzazione: si riesamina tutto il periodo, anche quello già fatto (i doppioni li evitano le destinazioni)
+        val done = destinations.associateWith { if (ignoreDone) mutableSetOf() else prefs.done(job.id, it.ref).toMutableSet() }
+        val skipped = if (ignoreDone) mutableSetOf() else prefs.skipped(job.id).toMutableSet()
+        val empty = if (ignoreDone) mutableSetOf() else prefs.empty(job.id).toMutableSet()
+        // In risincronizzazione lo stato salvato si integra, non si sostituisce
+        fun saveDone(d: Destination) =
+            prefs.setDone(job.id, d.ref, if (ignoreDone) prefs.done(job.id, d.ref) + done.getValue(d) else done.getValue(d))
+        fun saveSkipped() = prefs.setSkipped(job.id, if (ignoreDone) prefs.skipped(job.id) + skipped else skipped)
+        fun saveEmpty() = prefs.setEmpty(job.id, if (ignoreDone) prefs.empty(job.id) + empty else empty)
+        fun saveRemaining() { if (!ignoreDone) prefs.setRemaining(job.id, remaining) }
         fun pending(item: SourceItem) = destinations.filter { item.type in accepted.getValue(it) && item.key !in done.getValue(it) }
 
         try {
@@ -117,7 +156,7 @@ object JobRunner {
                 log("Manca il permesso di leggere: ${list.joinToString(", ") { it.label }}")
             }
             remaining = todo.size
-            prefs.setRemaining(job.id, remaining)
+            saveRemaining()
             if (spread && todo.size > 2) {
                 val first = listOf(0, todo.lastIndex, todo.size / 2).distinct()
                 todo = first.map { todo[it] } + todo.filterIndexed { i, _ -> i !in first }
@@ -140,9 +179,9 @@ object JobRunner {
                 val excluded = ((loaded as? Loaded.Ok)?.payload as? Payload.Training)?.workout?.let(job.filter::excludes)
                 if (excluded != null) {
                     empty += item.key
-                    prefs.setEmpty(job.id, empty)
+                    saveEmpty()
                     remaining--
-                    prefs.setRemaining(job.id, remaining)
+                    saveRemaining()
                     continue
                 }
                 if (loaded != Loaded.Empty) checks++
@@ -151,14 +190,14 @@ object JobRunner {
                         // Niente da copiare: non si segnala; il mese in corso si riguarda al giro dopo
                         if (item.final) {
                             empty += item.key
-                            prefs.setEmpty(job.id, empty)
+                            saveEmpty()
                         }
                     }
                     is Loaded.Skip -> {
                         // Un elemento non ancora definitivo si riprova al giro dopo
                         if (item.final) {
                             skipped += item.key
-                            prefs.setSkipped(job.id, skipped)
+                            saveSkipped()
                         }
                         skippedCount++
                         log("Saltato \"${item.name}\" del ${fmtDate(item.start)}: ${loaded.reason}")
@@ -178,14 +217,14 @@ object JobRunner {
                                 outcomes += "${Apps.label(d.ref)}: non riuscito (${itemError(e) ?: throw e})"
                                 if (item.final) done.getValue(d).add(item.key)
                             }
-                            prefs.setDone(job.id, d.ref, done.getValue(d))
+                            saveDone(d)
                         }
                         if (ok) synced++
                         log("${if (ok) "✓" else "✗"} ${describe(item, loaded.payload)} → ${outcomes.joinToString("; ")}")
                     }
                 }
                 remaining--
-                prefs.setRemaining(job.id, remaining)
+                saveRemaining()
             }
         } catch (e: CancellationException) {
             throw e

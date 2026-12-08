@@ -365,9 +365,36 @@ data class SyncJob(
     val filter: WorkoutFilter = WorkoutFilter(),
     /** Formati dei file degli allenamenti (destinazione File). */
     val formats: Set<WorkoutFormat> = setOf(WorkoutFormat.TCX),
+    /** Tipi di dati letti da un'altra sorgente invece di [source] (es. il sonno da Oura, i passi da Samsung Health). */
+    val typeSources: Map<DataType, AppRef> = emptyMap(),
+    /** Dati storici: fin dove andare indietro (epoch day), null = nessuno storico oltre [fromDay]. */
+    val historyFromDay: Long? = null,
 ) {
+    /** Sorgente da cui si legge [type]. */
+    fun sourceOf(type: DataType): AppRef? = typeSources[type] ?: source
+
+    /**
+     * La configurazione divisa per sorgente: una parte per ogni sorgente usata, con i suoi tipi di dati.
+     * La parte della sorgente principale ha lo stesso id (e lo stesso stato salvato) della configurazione.
+     */
+    fun parts(): List<SyncJob> {
+        val main = source ?: return listOf(this)
+        val bySource = types.groupBy { sourceOf(it) ?: main }
+        return bySource.map { (src, ts) ->
+            if (src == main) copy(types = ts.toSet(), typeSources = emptyMap())
+            else copy(
+                id = "$id|${src.id}", source = src, sourceName = Apps.label(src), types = ts.toSet(),
+                typeSources = emptyMap(), importFolder = if (src.kind == Kind.FILES) importFolder else null,
+            )
+        }.sortedBy { it.id != id }
+    }
+
     val sourceLabel: String get() = sourceName.ifBlank { source?.let(Apps::label) ?: "?" }
-    val title: String get() = "$sourceLabel → " + destinations.sortedBy { it.kind }.joinToString(", ") { Apps.label(it) }
+    val title: String get() {
+        val others = typeSources.values.toSet() - setOfNotNull(source)
+        val from = if (others.isEmpty()) sourceLabel else "$sourceLabel + " + others.joinToString(" + ") { Apps.label(it) }
+        return "$from → " + destinations.sortedBy { it.kind }.joinToString(", ") { Apps.label(it) }
+    }
 
     /** Perché [dest] non si può scegliere con questa sorgente (null = si può). */
     fun whyNot(dest: AppRef): String? = when {
@@ -379,10 +406,10 @@ data class SyncJob(
         else -> "la sorgente è già una cartella di file"
     }
 
-    /** Dati che arrivano davvero in [dest]: quelli scelti che la sorgente ha e [dest] accetta. */
+    /** Dati che arrivano davvero in [dest]: quelli scelti che la loro sorgente ha e [dest] accetta. */
     fun typesFor(dest: AppRef): Set<DataType> {
-        val src = source ?: return emptySet()
-        return types.filter { it in Apps.types(src) && it in Apps.types(dest) }.toSet()
+        if (source == null) return emptySet()
+        return types.filter { t -> sourceOf(t)?.let { t in Apps.types(it) && it != dest } == true && t in Apps.types(dest) }.toSet()
     }
 
     /** Toglie le destinazioni non compatibili con la sorgente. */
@@ -394,7 +421,7 @@ data class SyncJob(
         val empty = destinations.firstOrNull { typesFor(it).isEmpty() }
         return when {
             types.isEmpty() -> "Scegli almeno un tipo di dati"
-            types.none { it in Apps.types(src) } -> "${sourceLabel} non ha nessuno dei dati scelti"
+            types.none { t -> sourceOf(t)?.let { t in Apps.types(it) } == true } -> "${sourceLabel} non ha nessuno dei dati scelti"
             destinations.isEmpty() -> "Scegli almeno una destinazione"
             empty != null -> "${Apps.label(empty)} non accetta nessuno dei dati scelti"
             src.kind == Kind.FILES && importFolder == null -> "Scegli la cartella da cui importare"
@@ -417,6 +444,8 @@ data class SyncJob(
         .put("exportFolder", exportFolder)
         .put("filter", filter.toJson())
         .put("formats", JSONArray(formats.map { it.name }))
+        .put("typeSources", JSONObject().also { o -> typeSources.forEach { (t, r) -> o.put(t.name, r.id) } })
+        .put("historyFromDay", historyFromDay)
 
     companion object {
         fun fromJson(o: JSONObject): SyncJob {
@@ -436,6 +465,13 @@ data class SyncJob(
                 filter = WorkoutFilter.fromJson(o.optJSONObject("filter")),
                 formats = list("formats").mapNotNull { n -> WorkoutFormat.entries.firstOrNull { it.name == n } }.toSet()
                     .ifEmpty { setOf(WorkoutFormat.TCX) },
+                typeSources = o.optJSONObject("typeSources")?.let { ts ->
+                    ts.keys().asSequence().mapNotNull { k ->
+                        val t = DataType.entries.firstOrNull { it.name == k } ?: return@mapNotNull null
+                        t to AppRef.parse(ts.getString(k))
+                    }.toMap()
+                }.orEmpty(),
+                historyFromDay = day("historyFromDay"),
             )
         }
     }
