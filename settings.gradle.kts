@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "PonteSalute"
+rootProject.name = "Sync-Health"
 include(":app")

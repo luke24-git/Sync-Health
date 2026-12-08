@@ -295,7 +295,7 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun AppBar() = TopAppBar(title = { Text("Ponte Salute") })
+    private fun AppBar() = TopAppBar(title = { Text("Sync-Health") })
 
     @Composable
     private fun HealthConnectSection() {

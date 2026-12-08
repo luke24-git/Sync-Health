@@ -1,11 +1,11 @@
-# Ponte Salute
+# Sync-Health
 
 App Android gratuita che copia i dati di salute e sport da un'app all'altra, come Health Sync.
 Scegli da dove leggere, dove scrivere e **quali dati sincronizzare**. Puoi copiare solo lo storico,
 oppure anche i dati nuovi in automatico ogni ora.
 
-**[Scarica l'APK](https://github.com/luke24-git/ponte-salute/releases/latest/download/PonteSalute.apk)**
-dall'[ultima release](https://github.com/luke24-git/ponte-salute/releases/latest), oppure
+**[Scarica l'APK](https://github.com/luke24-git/Sync-Health/releases/latest/download/Sync-Health.apk)**
+dall'[ultima release](https://github.com/luke24-git/Sync-Health/releases/latest), oppure
 [provala sul PC con l'emulatore](#provala-sul-pc-con-lemulatore), senza toccare il telefono.
 
 ## Quali dati
@@ -97,12 +97,12 @@ Tutto è gratuito: l'app, Health Connect, l'API di Strava e Android Studio, se v
 
 ### 1. Installa l'app
 
-Dal telefono apri l'[ultima release](https://github.com/luke24-git/ponte-salute/releases/latest), scarica
-**PonteSalute.apk** e aprilo; Android ti chiede di consentire l'installazione da quella fonte. In
+Dal telefono apri l'[ultima release](https://github.com/luke24-git/Sync-Health/releases/latest), scarica
+**Sync-Health.apk** e aprilo; Android ti chiede di consentire l'installazione da quella fonte. In
 alternativa, scaricalo sul PC, collega il telefono via USB con il debug USB attivo e lancia:
 
 ```powershell
-adb install PonteSalute.apk
+adb install Sync-Health.apk
 ```
 
 Serve Android 9 o successivo. Fino ad Android 13 serve anche l'app Health Connect dal Play Store; da
@@ -139,8 +139,8 @@ L'app API resta tua: funziona con il tuo account e non serve chiedere approvazio
 
 ## Provala sul PC con l'emulatore
 
-Nella cartella `emulatore` c'è uno script che prepara un telefono Android virtuale sul PC, con Ponte
-Salute installata e dei file di esempio pronti da importare. Non serve un telefono e i tuoi dati veri
+Nella cartella `emulatore` c'è uno script che prepara un telefono Android virtuale sul PC, con
+Sync-Health installata e dei file di esempio pronti da importare. Non serve un telefono e i tuoi dati veri
 restano fuori.
 
 Serve Windows 10 o 11 a 64 bit con processore Intel o AMD e la virtualizzazione attiva, almeno 8 GB
@@ -152,12 +152,12 @@ di RAM e circa 8 GB liberi sul disco.
 3. Se sul PC manca l'Android SDK, lo script elenca cosa scaricare dai server di Google (circa 2,1 GB:
    platform-tools, l'emulatore e Android 15) e chiede conferma. Lo installa in
    `%LOCALAPPDATA%\Android\Sdk`, la stessa cartella di Android Studio; se l'SDK c'è già, usa quello.
-4. Lo script crea il telefono virtuale **PonteSalute**, lo avvia, installa l'ultima release
-   dell'app, copia i file di esempio in `Download/ponte-salute-esempi` e apre l'app.
+4. Lo script crea il telefono virtuale **Sync-Health**, lo avvia, installa l'ultima release
+   dell'app, copia i file di esempio in `Download/sync-health-esempi` e apre l'app.
 5. Nell'app:
    1. Premi **Concedi permessi** e consenti tutto.
    2. Premi **+ Nuova sincronizzazione**, scegli **File** e la cartella
-      `Download/ponte-salute-esempi` (**Usa questa cartella**, poi **Consenti**).
+      `Download/sync-health-esempi` (**Usa questa cartella**, poi **Consenti**).
    3. In **Dove scrivere** scegli **Samsung Health e Health Connect**, in **Cosa sincronizzare**
       premi **Tutto**, poi **Salva** e **Sincronizza**.
 
@@ -242,8 +242,8 @@ I file CSV che l'app salva hanno questo stesso formato, quindi si possono anche 
 
 ## Togliere quello che è stato copiato
 
-- **Health Connect / Samsung Health**: apri Health Connect, vai in Autorizzazioni app, scegli Ponte
-  Salute ed elimina i dati dell'app. Su Android 14 e successivi Health Connect è nelle Impostazioni
+- **Health Connect / Samsung Health**: apri Health Connect, vai in Autorizzazioni app, scegli
+  Sync-Health ed elimina i dati dell'app. Su Android 14 e successivi Health Connect è nelle Impostazioni
   di sistema; cerca «Health Connect». Poi controlla che i dati siano spariti anche da Samsung Health;
   se sono rimasti, cancellali lì.
 - **Strava**: le attività create hanno la descrizione «Sincronizzato da …»; cancellale da Strava.
