@@ -2,7 +2,7 @@
 
 App Android gratuita che copia i dati di salute e sport da un'app all'altra, come Health Sync.
 Scegli da dove leggere, dove scrivere e **quali dati sincronizzare**. Puoi copiare solo lo storico,
-oppure anche i dati nuovi in automatico ogni ora.
+oppure anche i dati nuovi in automatico ogni 15 minuti.
 
 **[Scarica l'APK](https://github.com/luke24-git/Sync-Health/releases/latest/download/Sync-Health.apk)**
 dall'[ultima release](https://github.com/luke24-git/Sync-Health/releases/latest), oppure
@@ -13,15 +13,15 @@ dall'[ultima release](https://github.com/luke24-git/Sync-Health/releases/latest)
 Per ogni sincronizzazione scegli cosa copiare (oppure **Tutto**):
 
 - **Allenamenti**: sport, titolo, durata, distanza, calorie, dislivello, frequenza cardiaca e
-  percorso GPS
-- **Passi**
-- **Frequenza cardiaca**
+  percorso GPS. Puoi copiare solo alcuni sport (corsa, bici, nuoto, palestra…) e solo quelli più
+  lunghi di una durata o di una distanza minima.
+- **Attività**: passi, distanza, calorie attive, piani saliti
+- **Parametri vitali**: frequenza cardiaca, battito a riposo, variabilità cardiaca (HRV), VO2 max,
+  frequenza respiratoria, temperatura corporea, pressione sanguigna, ossigeno nel sangue, glicemia
 - **Sonno**, con le fasi
-- **Peso**
-- **Grasso corporeo**
-- **Pressione sanguigna**
-- **Ossigeno nel sangue**
-- **Glicemia**
+- **Corpo**: peso, grasso corporeo, massa magra, massa ossea, acqua corporea, metabolismo basale,
+  altezza
+- **Alimentazione**: pasti con calorie, proteine, grassi e carboidrati; acqua bevuta
 
 ## Da dove e verso dove
 
@@ -29,6 +29,7 @@ Per ogni sincronizzazione scegli cosa copiare (oppure **Tutto**):
 |---|---|---|
 | Le app che scrivono in Health Connect: Samsung Health, Zepp, Fitbit, Google Fit e le altre presenti sul telefono | tutti quelli che l'app ha scritto | Health Connect |
 | Strava | allenamenti | API di Strava, gratis con una tua app API |
+| Intervals.icu | allenamenti; passi, battito a riposo, HRV, VO2 max, respirazione, pressione, ossigeno, glicemia, peso, grasso corporeo (un valore al giorno) | API di Intervals.icu, con la tua chiave API |
 | File | allenamenti GPX, TCX, FIT (anche .gz) e altri dati in CSV | una cartella del telefono, con le sottocartelle |
 
 L'app elenca da sola le app che hanno scritto dati in Health Connect sul telefono, con i dati di
@@ -38,12 +39,14 @@ ciascuna.
 |---|---|---|
 | Samsung Health e Health Connect | tutti | in Health Connect, da cui leggono Samsung Health e le altre app collegate |
 | Strava | allenamenti | caricamento con battito e percorso GPS |
-| File | tutti | un TCX per allenamento, un CSV per tipo di dati e mese |
+| Intervals.icu | gli stessi della sorgente Intervals.icu | allenamenti come file FIT, gli altri dati come valori del giorno |
+| File | tutti | per ogni allenamento un file TCX, GPX o FIT (scegli tu, anche più di uno); un CSV per tipo di dati e mese |
 
 - **Zepp** compare tra le destinazioni ma non si può scegliere: Zepp non accetta dati da altre app.
 - **Da un'app di Health Connect a Samsung Health** non serve copiare nulla: i dati sono già in Health
   Connect e Samsung Health li legge da lì. Basta collegare le due app a Health Connect (vedi sotto).
-  Per lo stesso motivo non si può scegliere Strava → Strava né File → File.
+  Per lo stesso motivo non si può scegliere Strava → Strava, Intervals.icu → Intervals.icu né File →
+  File.
 
 ### Perché passa da Health Connect
 
@@ -55,11 +58,15 @@ corporeo, pressione, ossigeno e glicemia, in entrambe le direzioni.
 ## Come si usa
 
 1. Premi **+ Nuova sincronizzazione** e scegli:
-   1. **Da dove leggere**: un'app, Strava o una cartella di file.
-   2. **Dove scrivere**: una o più destinazioni.
-   3. **Cosa sincronizzare**: i tipi di dati (pulsanti **Tutto** e **Niente** per fare prima).
+   1. **Da dove leggere**: un'app, Strava, Intervals.icu o una cartella di file.
+   2. **Dove scrivere**: una o più destinazioni. Per **File** scegli anche i formati degli
+      allenamenti: TCX, GPX, FIT.
+   3. **Cosa sincronizzare**: i tipi di dati, divisi per gruppo (pulsanti **Tutto** e **Niente**
+      per fare prima). Con gli allenamenti, in **Quali allenamenti** puoi scegliere gli sport e una
+      durata o una distanza minima.
    4. **Quali dati**: **Solo quelli passati (una volta)**, con le date **Dal** e **Al**, oppure
-      **Anche i nuovi, in automatico ogni ora**.
+      **Anche i nuovi, in automatico ogni 15 minuti** (il minimo che Android consente; con il
+      telefono in risparmio energetico può passare qualche minuto in più).
 2. Premi **Salva**, poi **Prova con 3**: l'app copia il più vecchio, il più recente e uno a metà.
    Controlla il risultato nell'app di destinazione; può servire qualche minuto.
 3. Se va bene, premi **Sincronizza**. Puoi chiudere l'app: continua da sola e, se Strava blocca
@@ -68,8 +75,12 @@ corporeo, pressione, ossigeno e glicemia, in entrambe le direzioni.
 Esempi:
 
 - **Strava → Samsung Health**, solo allenamenti: lo storico di Strava in Samsung Health.
-- **Samsung Health → Strava**, in automatico: i nuovi allenamenti caricati su Strava ogni ora.
+- **Samsung Health → Strava**, in automatico: i nuovi allenamenti caricati su Strava ogni 15 minuti.
 - **Zepp → File**, passi, sonno e battito: una copia dei dati in CSV.
+- **Samsung Health → Intervals.icu**, allenamenti, peso e HRV: allenamenti e valori del giorno per
+  l'analisi dell'allenamento.
+- **Strava → File** in formato FIT, solo corsa e bici: una copia dei propri allenamenti da
+  importare in Garmin Connect o in altre app.
 - **File → Samsung Health**: lo storico di un orologio o di un'app che non scrive in Health
   Connect, partendo dai file che esporta. Per esempio l'archivio dati di Strava (cartella
   `activities`) o le attività esportate da Garmin, Polar, Suunto, COROS e Huawei. Gli archivi .zip
@@ -88,6 +99,8 @@ Pulsanti di una sincronizzazione:
   di qualsiasi app, e in quel caso lo salta. Per gli altri dati salta i valori che un'altra app ha già
   scritto per lo stesso momento.
 - **Strava**: salta l'allenamento se su Strava ce n'è già uno iniziato entro 2 minuti.
+- **Intervals.icu**: riconosce da sé gli allenamenti già presenti; i valori del giorno vengono
+  aggiornati, non duplicati.
 - **File**: un file con lo stesso nome viene riscritto, non duplicato.
 - Rilanciare una sincronizzazione aggiorna quello che aveva già scritto.
 
@@ -136,6 +149,14 @@ impostate si perdono.
    - il caricamento delle attività, se usi Strava come destinazione.
 
 L'app API resta tua: funziona con il tuo account e non serve chiedere approvazioni a Strava.
+
+### 4. Intervals.icu (solo se lo usi)
+
+1. Su <https://intervals.icu> apri **Settings**, poi **Developer Settings**, e genera una chiave API.
+2. Incollala nell'app, nella sezione **Intervals.icu**, e premi **Collega Intervals.icu**. L'app
+   controlla subito che la chiave funzioni.
+
+La chiave resta sul telefono, nelle preferenze private dell'app.
 
 ## Provala sul PC con l'emulatore
 
@@ -194,25 +215,40 @@ La cartella `esempi` contiene dati inventati, di maggio 2025, per provare la sor
 | `camminata.fit` | una camminata in formato FIT, quello degli orologi Garmin e di altre marche |
 | `corsa_doppione.tcx` | una corsa alla stessa ora di `corsa.gpx`: delle due ne viene scritta una sola |
 | `file_rovinato.fit` | un file non valido: viene saltato e segnalato nel registro, il resto prosegue |
-| `*_esempio.csv` | un file per ciascuno degli altri dati: passi, battito, sonno, peso, grasso corporeo, pressione, ossigeno e glicemia. Il peso usa `;` e la virgola decimale |
+| `*_esempio.csv` | un file per diversi degli altri dati: passi, battito, sonno, peso, grasso corporeo, pressione, ossigeno, glicemia, HRV, temperatura, pasti e acqua bevuta. Peso e temperatura usano `;` e la virgola decimale |
 
 ## Formato dei file CSV
 
 Un file per tipo di dati, con l'intestazione in prima riga. Il tipo si capisce dall'inizio del nome
-del file: `passi_`, `battito_`, `sonno_`, `peso_`, `grasso_corporeo_`, `pressione_`, `ossigeno_`,
-`glicemia_` (vanno bene anche `steps_`, `heart_rate_`, `sleep_`, `weight_`, `body_fat_`,
-`blood_pressure_`, `oxygen_`, `glucose_`).
+del file, indicato nella tabella (`passi_2025-05.csv`, `peso_bilancia.csv`…). Vanno bene anche i
+nomi inglesi: `steps_`, `heart_rate_`, `resting_heart_rate_`, `heart_rate_variability_`,
+`sleep_`, `weight_`, `body_fat_`, `nutrition_`, `hydration_` e così via.
 
-| Tipo | Colonne |
-|---|---|
-| Passi | `inizio,fine,passi` |
-| Frequenza cardiaca | `ora,bpm` |
-| Sonno | `inizio,fine,fase` |
-| Peso | `ora,kg` |
-| Grasso corporeo | `ora,percentuale` |
-| Pressione sanguigna | `ora,sistolica,diastolica` |
-| Ossigeno nel sangue | `ora,percentuale` |
-| Glicemia | `ora,mmol_l` |
+| Tipo | Inizio del nome | Colonne |
+|---|---|---|
+| Passi | `passi_` | `inizio,fine,passi` |
+| Distanza | `distanza_` | `inizio,fine,metri` |
+| Calorie attive | `calorie_attive_` | `inizio,fine,kcal` |
+| Piani saliti | `piani_` | `inizio,fine,piani` |
+| Frequenza cardiaca | `battito_` | `ora,bpm` |
+| Battito a riposo | `battito_a_riposo_` | `ora,bpm` |
+| Variabilità cardiaca (HRV) | `hrv_` | `ora,ms` |
+| VO2 max | `vo2max_` | `ora,ml_kg_min` |
+| Frequenza respiratoria | `respirazione_` | `ora,respiri_min` |
+| Temperatura corporea | `temperatura_` | `ora,gradi_c` |
+| Pressione sanguigna | `pressione_` | `ora,sistolica,diastolica` |
+| Ossigeno nel sangue | `ossigeno_` | `ora,percentuale` |
+| Glicemia | `glicemia_` | `ora,mmol_l` |
+| Sonno | `sonno_` | `inizio,fine,fase` |
+| Peso | `peso_` | `ora,kg` |
+| Grasso corporeo | `grasso_corporeo_` | `ora,percentuale` |
+| Massa magra | `massa_magra_` | `ora,kg` |
+| Massa ossea | `massa_ossea_` | `ora,kg` |
+| Acqua corporea | `acqua_corporea_` | `ora,kg` |
+| Metabolismo basale | `metabolismo_basale_` | `ora,kcal_giorno` |
+| Altezza | `altezza_` | `ora,cm` |
+| Pasti | `alimentazione_` | `inizio,fine,kcal,proteine_g,grassi_g,carboidrati_g,pasto,nome` |
+| Acqua bevuta | `idratazione_` | `inizio,fine,litri` |
 
 - **Orari**: `2026-11-30T07:15:00+01:00`; in lettura vanno bene anche `2026-11-30 07:15` e
   `30/11/2026 07:15` (fuso del telefono).
@@ -221,6 +257,8 @@ del file: `passi_`, `battito_`, `sonno_`, `peso_`, `grasso_corporeo_`, `pression
 - **Fasi del sonno**: `sessione` per la notte intera, poi `sveglio`, `leggero`, `profondo`, `rem`,
   `sonno`, `fuori_dal_letto`, `sveglio_a_letto`. Se mancano le righe `sessione`, le notti si
   ricavano dalle fasi.
+- **Pasti**: `pasto` è `colazione`, `pranzo`, `cena` o `spuntino` (anche in inglese) e può
+  restare vuoto, come `fine` e i valori che non conosci. Un nome con virgole va tra virgolette.
 
 I file CSV che l'app salva hanno questo stesso formato, quindi si possono anche reimportare.
 
@@ -237,8 +275,15 @@ I file CSV che l'app salva hanno questo stesso formato, quindi si possono anche 
   solo a partner approvati, e lo stesso vale per la scrittura diretta in Samsung Health. Se la loro
   app scrive in Health Connect, la trovi tra le sorgenti. Altrimenti esporta i file delle attività e
   usa la sorgente **File**.
-- **Uso personale**: Client ID e Client Secret di Strava restano sul telefono, nelle preferenze
-  private dell'app.
+- **Intervals.icu** tiene un solo valore al giorno per peso, HRV, battito a riposo e gli altri
+  dati. Verso Intervals.icu l'app manda il totale per i passi, il minimo per il battito a riposo,
+  l'ultimo valore per peso, grasso corporeo, VO2 max e pressione, la media per gli altri. Da
+  Intervals.icu legge le attività che hanno un file e, se scegli tutto lo storico, i valori
+  giornalieri degli ultimi due anni.
+- **GPX** contiene solo il percorso: per gli allenamenti senza GPS il file GPX non viene creato
+  (TCX e FIT sì).
+- **Uso personale**: Client ID e Client Secret di Strava e la chiave di Intervals.icu restano sul
+  telefono, nelle preferenze private dell'app.
 
 ## Togliere quello che è stato copiato
 
@@ -246,7 +291,8 @@ I file CSV che l'app salva hanno questo stesso formato, quindi si possono anche 
   Sync-Health ed elimina i dati dell'app. Su Android 14 e successivi Health Connect è nelle Impostazioni
   di sistema; cerca «Health Connect». Poi controlla che i dati siano spariti anche da Samsung Health;
   se sono rimasti, cancellali lì.
-- **Strava**: le attività create hanno la descrizione «Sincronizzato da …»; cancellale da Strava.
+- **Strava** e **Intervals.icu**: le attività create hanno la descrizione «Sincronizzato da …»;
+  cancellale dal sito.
 - **File**: cancellali dalla cartella che hai scelto.
 
 ## Compilare l'app
