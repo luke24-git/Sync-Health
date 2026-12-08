@@ -1,0 +1,641 @@
+package it.pontesalute
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.lifecycleScope
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+/** Stato di una sincronizzazione mostrato a schermo. */
+private data class JobUi(
+    val job: SyncJob,
+    val done: Map<AppRef, Int>,
+    val skipped: Int,
+    val remaining: Int,
+    val nextRunAt: Long,
+)
+
+/** Istantanea dello stato salvato, ricalcolata a ogni aggiornamento dello schermo. */
+private data class Ui(
+    val connected: Boolean,
+    val athlete: String?,
+    val canUpload: Boolean,
+    val jobs: List<JobUi>,
+    val log: List<String>,
+)
+
+/** Una sorgente che si può scegliere. */
+private data class SourceOption(val ref: AppRef, val name: String, val note: String)
+
+class MainActivity : ComponentActivity() {
+
+    private lateinit var prefs: Prefs
+    private var tick by mutableIntStateOf(0)
+    private var testingJob by mutableStateOf<String?>(null)
+    private var connecting by mutableStateOf(false)
+    private var hcStatus by mutableIntStateOf(HealthConnectClient.SDK_UNAVAILABLE)
+    private var granted by mutableStateOf<Set<String>>(emptySet())
+    /** App che hanno scritto dati in Health Connect, con i loro tipi di dati (null = non ancora cercate). */
+    private var hcApps by mutableStateOf<Map<String, Set<DataType>>?>(null)
+    private var folderCallback: ((Uri) -> Unit)? = null
+
+    private val permissionLauncher =
+        registerForActivityResult(PermissionController.createRequestPermissionResultContract()) {
+            granted = it
+            refreshApps()
+            tick++
+        }
+
+    private val folderLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            contentResolver.takePersistableUriPermission(
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+            folderCallback?.invoke(uri)
+        }
+        folderCallback = null
+    }
+
+    private fun pickFolder(onPicked: (Uri) -> Unit) {
+        folderCallback = onPicked
+        folderLauncher.launch(null)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        prefs = Prefs(this)
+        handleOAuthRedirect(intent)
+        setContent { MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF1E6FD9))) { Screen() } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleOAuthRedirect(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        hcStatus = HcPermissions.sdkStatus(this)
+        refreshApps()
+    }
+
+    /** Aggiorna i permessi e cerca le app che hanno scritto dati in Health Connect. */
+    private fun refreshApps() {
+        if (hcStatus != HealthConnectClient.SDK_AVAILABLE) return
+        lifecycleScope.launch {
+            val g = HcPermissions.granted(this@MainActivity)
+            granted = g
+            if (DataType.entries.none { HcPermissions.read(it) in g }) {
+                hcApps = null
+                return@launch
+            }
+            val found = try {
+                HealthConnectReader(this@MainActivity, g).appsWithData()
+            } catch (e: Exception) {
+                emptyMap()
+            }
+            for (pkg in found.keys) appLabel(pkg)?.let { Apps.learned[pkg] = it }
+            hcApps = found
+        }
+    }
+
+    private fun appLabel(pkg: String): String? = try {
+        @Suppress("DEPRECATION")
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (e: Exception) {
+        null
+    }
+
+    /** Ritorno dall'autorizzazione Strava: pontesalute://localhost?code=...&scope=... */
+    private fun handleOAuthRedirect(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme != "pontesalute") return
+        setIntent(Intent(this, MainActivity::class.java))
+        val code = uri.getQueryParameter("code")
+        if (code == null) {
+            prefs.appendLog("Collegamento Strava annullato" + (uri.getQueryParameter("error")?.let { " ($it)" } ?: ""))
+            tick++
+            return
+        }
+        val scope = uri.getQueryParameter("scope").orEmpty()
+        if ("activity:read_all" !in scope) prefs.appendLog(
+            "Strava: senza l'accesso alle attività private quelle non verranno lette. Per includerle ricollega lasciando la casella spuntata."
+        )
+        if ("activity:write" !in scope) prefs.appendLog(
+            "Strava: senza il permesso di caricare attività non potrai usare Strava come destinazione."
+        )
+        lifecycleScope.launch {
+            connecting = true
+            try {
+                StravaApi(prefs).exchangeCode(code, scope)
+                prefs.appendLog("Strava collegato: ${prefs.athleteName.orEmpty()}")
+            } catch (e: Exception) {
+                prefs.appendLog("Errore collegamento Strava: ${e.message}")
+            }
+            connecting = false
+            tick++
+        }
+    }
+
+    private fun runTest(job: SyncJob) = lifecycleScope.launch {
+        testingJob = job.id
+        prefs.appendLog("[${job.title}] Prova: 3 elementi (il più vecchio, il più recente e uno a metà)…")
+        val r = JobRunner.run(this@MainActivity, job, maxSynced = 3, maxChecks = 15, spread = true)
+        if (r.error == null && r.waitSec == 0L) prefs.appendLog(
+            "[${job.title}] " + if (r.synced == 0) "Prova: niente sincronizzato. Guarda le righe \"Saltato\" qui sotto."
+            else "Prova finita: ${r.synced} sincronizzati. Controlla che ci siano nell'app di destinazione (può servire qualche minuto)."
+        )
+        testingJob = null
+        tick++
+    }
+
+    private fun snapshot() = Ui(
+        connected = prefs.isConnected,
+        athlete = prefs.athleteName,
+        canUpload = prefs.canUploadToStrava,
+        jobs = prefs.jobs.map { job ->
+            JobUi(
+                job = job,
+                done = job.destinations.associateWith { prefs.done(job.id, it).size },
+                skipped = prefs.skipped(job.id).size,
+                remaining = prefs.remaining(job.id),
+                nextRunAt = prefs.nextRunAt(job.id),
+            )
+        },
+        log = prefs.log,
+    )
+
+    /** Sorgenti tra cui scegliere, in ordine alfabetico: le app di Health Connect, Strava e i file. */
+    private fun sourceOptions(): List<SourceOption> {
+        val found = hcApps.orEmpty()
+        val hc = (found.keys + Apps.SAMSUNG_HEALTH + Apps.ZEPP).map { pkg ->
+            val types = found[pkg]
+            val note = when {
+                types != null -> "tramite Health Connect · " + types.sortedBy { it.ordinal }.joinToString(", ") { it.label.lowercase() }
+                hcApps == null -> "tramite Health Connect"
+                else -> "tramite Health Connect · nessun dato trovato: collegala a Health Connect dalle sue impostazioni"
+            }
+            SourceOption(AppRef(Kind.HEALTH_CONNECT, pkg), Apps.name(pkg), note)
+        }
+        val others = listOf(
+            SourceOption(AppRef.STRAVA, "Strava", "allenamenti, dal tuo account Strava"),
+            SourceOption(AppRef.FILES, "File", "GPX, TCX, FIT (anche .gz) e CSV da una cartella del telefono"),
+        )
+        return (hc + others).sortedBy { it.name.lowercase() }
+    }
+
+    @Composable
+    private fun Screen() {
+        LaunchedEffect(Unit) {
+            while (true) {
+                delay(2_000)
+                tick++
+            }
+        }
+        val ui = remember(tick) { snapshot() }
+        val workFlow = remember { WorkManager.getInstance(applicationContext).getWorkInfosByTagFlow(JobWorker.TAG) }
+        val work by workFlow.collectAsState(initial = emptyList())
+        var editing by remember { mutableStateOf<SyncJob?>(null) }
+        var deleting by remember { mutableStateOf<SyncJob?>(null) }
+
+        Scaffold(topBar = { AppBar() }) { pad ->
+            Column(
+                Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    "Copia i tuoi dati di salute e sport da un'app all'altra. Scegli da dove leggerli, dove scriverli " +
+                        "e quali dati sincronizzare: allenamenti, passi, sonno, battito, peso e altri.",
+                    fontSize = 14.sp,
+                )
+
+                Text("Sincronizzazioni", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                if (ui.jobs.isEmpty()) Text("Nessuna sincronizzazione. Creane una qui sotto.", fontSize = 14.sp)
+                ui.jobs.forEach { j ->
+                    val mine = work.filter { JobWorker.tagFor(j.job.id) in it.tags }
+                    val running = mine.any { it.state == WorkInfo.State.RUNNING }
+                    val scheduled = !running && mine.any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }
+                    JobCard(j, running, scheduled, onEdit = { editing = j.job }, onDelete = { deleting = j.job })
+                }
+                Button(onClick = { editing = SyncJob(untilDay = LocalDate.now().toEpochDay()) }) { Text("+ Nuova sincronizzazione") }
+
+                HealthConnectSection()
+                StravaSection(ui)
+                LogSection(ui.log)
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+
+        editing?.let { job ->
+            JobEditor(
+                initial = job,
+                isNew = ui.jobs.none { it.job.id == job.id },
+                onDismiss = { editing = null },
+                onSave = { edited ->
+                    val saved = edited.copy(types = edited.types.filter { it in Apps.types(edited.source!!) }.toSet())
+                    val old = ui.jobs.firstOrNull { it.job.id == saved.id }?.job
+                    // Se cambiano sorgente, dati o periodo, gli elementi saltati o vuoti vanno riesaminati
+                    if (old != null && old.copy(destinations = saved.destinations) != saved) {
+                        prefs.setSkipped(saved.id, emptySet())
+                        prefs.setEmpty(saved.id, emptySet())
+                    }
+                    prefs.saveJob(saved)
+                    prefs.setRemaining(saved.id, -1)
+                    AutoSyncWorker.update(this@MainActivity)
+                    editing = null
+                    tick++
+                },
+            )
+        }
+        deleting?.let { job ->
+            AlertDialog(
+                onDismissRequest = { deleting = null },
+                title = { Text("Eliminare la sincronizzazione?") },
+                text = { Text("${job.title}\n\nI dati già sincronizzati restano dove sono.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        JobWorker.stop(this@MainActivity, job.id)
+                        prefs.deleteJob(job.id)
+                        AutoSyncWorker.update(this@MainActivity)
+                        deleting = null
+                        tick++
+                    }) { Text("Elimina") }
+                },
+                dismissButton = { TextButton(onClick = { deleting = null }) { Text("Annulla") } },
+            )
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun AppBar() = TopAppBar(title = { Text("Ponte Salute") })
+
+    @Composable
+    private fun HealthConnectSection() {
+        Section("Health Connect") {
+            when (hcStatus) {
+                HealthConnectClient.SDK_AVAILABLE -> {
+                    val all = HcPermissions.all(this@MainActivity)
+                    val missing = all - granted
+                    Text(
+                        "Health Connect è il canale di Android tra le app di salute: Samsung Health, Zepp, Fitbit e " +
+                            "molte altre ci scrivono e ci leggono. Questa app lo usa per leggere i dati delle altre app " +
+                            "e per scrivere quelli che arrivano da Strava o dai file.",
+                        fontSize = 13.sp,
+                    )
+                    Text(if (missing.isEmpty()) "Permessi: tutti concessi ✓" else "Permessi: ${all.size - missing.size} concessi su ${all.size}")
+                    if (missing.isNotEmpty()) Button(onClick = { permissionLauncher.launch(all) }) { Text("Concedi permessi") }
+
+                    Text("App che scrivono in Health Connect", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                    val apps = hcApps
+                    when {
+                        apps == null -> Text("Concedi i permessi di lettura per vederle.", fontSize = 13.sp)
+                        apps.isEmpty() -> Text("Nessuna app ha ancora scritto dati.", fontSize = 13.sp)
+                        else -> apps.entries.sortedBy { Apps.name(it.key).lowercase() }.forEach { (pkg, types) ->
+                            Text(
+                                "• ${Apps.name(pkg)}: " + types.sortedBy { it.ordinal }.joinToString(", ") { it.label.lowercase() },
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
+                    Text(
+                        "Un'app manca? Collegala a Health Connect dalle sue impostazioni (in Samsung Health: " +
+                            "Impostazioni → Health Connect; in Zepp: Profilo → Collega account di terze parti → " +
+                            "Health Connect), poi torna qui.",
+                        fontSize = 13.sp,
+                    )
+                    OutlinedButton(onClick = {
+                        runCatching { startActivity(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)) }
+                    }) { Text("Apri Health Connect") }
+                }
+                HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> {
+                    Text("Su questo telefono va installato o aggiornato Health Connect.")
+                    Button(onClick = {
+                        startActivity(
+                            Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse("market://details?id=com.google.android.apps.healthdata&url=healthconnect%3A%2F%2Fonboarding"),
+                            )
+                        )
+                    }) { Text("Apri Play Store") }
+                }
+                else -> Text("Questo telefono non supporta Health Connect: funzionano solo Strava e i file.")
+            }
+        }
+    }
+
+    @Composable
+    private fun StravaSection(ui: Ui) {
+        Section("Strava") {
+            when {
+                connecting -> Text("Collegamento in corso…")
+                ui.connected -> {
+                    Text("Collegato come ${ui.athlete?.takeIf { it.isNotBlank() } ?: "atleta Strava"}")
+                    if (!ui.canUpload) Text(
+                        "Puoi leggere da Strava ma non caricarci attività. Per usarlo come destinazione scollega e ricollega.",
+                        fontSize = 13.sp,
+                    )
+                    OutlinedButton(onClick = { prefs.disconnect(); tick++ }) { Text("Scollega") }
+                }
+                else -> {
+                    var id by remember { mutableStateOf(prefs.clientId) }
+                    var secret by remember { mutableStateOf(prefs.clientSecret) }
+                    Text(
+                        "Serve solo se usi Strava come sorgente o destinazione. Crea gratis un'app API su " +
+                            "strava.com/settings/api (Authorization Callback Domain: localhost) e incolla qui " +
+                            "Client ID e Client Secret.",
+                        fontSize = 13.sp,
+                    )
+                    OutlinedTextField(
+                        id, { id = it }, label = { Text("Client ID") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        secret, { secret = it }, label = { Text("Client Secret") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        enabled = id.isNotBlank() && secret.isNotBlank(),
+                        onClick = {
+                            prefs.clientId = id
+                            prefs.clientSecret = secret
+                            startActivity(Intent(Intent.ACTION_VIEW, StravaApi(prefs).authorizeUri()))
+                        },
+                    ) { Text("Collega Strava") }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun JobCard(j: JobUi, running: Boolean, scheduled: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
+        val job = j.job
+        val testing = testingJob == job.id
+        val idle = !running && !scheduled && testingJob == null
+        val missing = JobRunner.requirement(this, prefs, job, granted)
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(job.title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(describe(job), fontSize = 13.sp)
+                Text(
+                    j.done.entries.joinToString(" · ") { "${Apps.label(it.key)}: ${it.value}" } +
+                        " · Saltati: ${j.skipped}" + if (j.remaining >= 0) " · Da esaminare: ${j.remaining}" else "",
+                    fontSize = 13.sp,
+                )
+                val status = when {
+                    testing -> "Prova in corso…"
+                    running -> "Sincronizzazione in corso…"
+                    scheduled && j.nextRunAt > System.currentTimeMillis() ->
+                        "In pausa: riprende da sola ${fmtWhen(j.nextRunAt)}, anche ad app chiusa."
+                    scheduled -> "In attesa (parte appena c'è internet)…"
+                    else -> null
+                }
+                status?.let { Text(it, fontWeight = FontWeight.Medium, fontSize = 14.sp) }
+                if (testing || running) LinearProgressIndicator(Modifier.fillMaxWidth())
+                missing?.let { Text("Per partire: $it", color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(enabled = idle && missing == null, onClick = { runTest(job) }) { Text("Prova con 3") }
+                    Button(enabled = idle && missing == null, onClick = {
+                        prefs.appendLog("[${job.title}] Avviata")
+                        JobWorker.start(this@MainActivity, job.id)
+                        tick++
+                    }) { Text("Sincronizza") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (running || scheduled) TextButton(onClick = {
+                        JobWorker.stop(this@MainActivity, job.id)
+                        prefs.appendLog("[${job.title}] Fermata")
+                        tick++
+                    }) { Text("Ferma") }
+                    TextButton(enabled = idle, onClick = onEdit) { Text("Modifica") }
+                    TextButton(enabled = idle, onClick = {
+                        prefs.clearJobState(job.id)
+                        prefs.appendLog("[${job.title}] Ricomincia da capo (senza creare doppioni)")
+                        tick++
+                    }) { Text("Da capo") }
+                    TextButton(enabled = idle, onClick = onDelete) { Text("Elimina") }
+                }
+            }
+        }
+    }
+
+    private fun describe(job: SyncJob): String {
+        val types = job.types.sortedBy { it.ordinal }.joinToString(", ") { it.label.lowercase() }
+        val from = job.fromDay?.let { "dal ${fmtDay(it)}" } ?: "da tutto lo storico"
+        val until = job.untilDay?.let { " al ${fmtDay(it)}" } ?: ""
+        val auto = if (job.auto) " · i nuovi in automatico ogni ora" else ""
+        return "Dati: $types · $from$until$auto"
+    }
+
+    private fun folderName(uri: String?) =
+        uri?.let { Uri.parse(it).lastPathSegment?.substringAfter(':')?.ifBlank { "cartella principale" } ?: "cartella" }
+
+    @Composable
+    private fun JobEditor(initial: SyncJob, isNew: Boolean, onDismiss: () -> Unit, onSave: (SyncJob) -> Unit) {
+        var job by remember { mutableStateOf(initial) }
+        var picking by remember { mutableStateOf<String?>(null) }
+        val options = remember(hcApps) { sourceOptions() }
+
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(if (isNew) "Nuova sincronizzazione" else "Modifica sincronizzazione") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Heading("1. Da dove leggere")
+                    options.forEach { o ->
+                        RadioRow(o.name, job.source == o.ref, o.note) {
+                            job = job.copy(source = o.ref, sourceName = o.name).sanitized()
+                        }
+                    }
+                    if (hcApps == null && hcStatus == HealthConnectClient.SDK_AVAILABLE) Text(
+                        "Concedi i permessi di Health Connect per vedere tutte le app che ci scrivono.",
+                        fontSize = 12.sp,
+                    )
+                    if (job.source?.kind == Kind.FILES) FolderRow("Cartella", job.importFolder) {
+                        pickFolder { uri -> job = job.copy(importFolder = uri.toString()) }
+                    }
+
+                    Heading("2. Dove scrivere")
+                    val destinations = listOf(
+                        Triple(AppRef.HEALTH_CONNECT, "Samsung Health e Health Connect", "da lì leggono Samsung Health e le altre app collegate"),
+                        Triple(AppRef.STRAVA, "Strava", "solo allenamenti, con battito e percorso GPS"),
+                        Triple(AppRef.FILES, "File", "TCX per gli allenamenti e CSV per gli altri dati, in una cartella"),
+                    )
+                    destinations.forEach { (ref, label, note) ->
+                        val why = job.whyNot(ref)
+                        CheckRow(label, ref in job.destinations, enabled = why == null, note = why ?: note) { on ->
+                            job = job.copy(destinations = if (on) job.destinations + ref else job.destinations - ref)
+                        }
+                    }
+                    CheckRow("Zepp", false, enabled = false, note = "Zepp non accetta dati da altre app") {}
+                    if (AppRef.FILES in job.destinations) FolderRow("Salva in", job.exportFolder) {
+                        pickFolder { uri -> job = job.copy(exportFolder = uri.toString()) }
+                    }
+
+                    Heading("3. Cosa sincronizzare")
+                    val src = job.source
+                    Row {
+                        TextButton(onClick = { job = job.copy(types = DataType.entries.filter { src == null || it in Apps.types(src) }.toSet()) }) { Text("Tutto") }
+                        TextButton(onClick = { job = job.copy(types = emptySet()) }) { Text("Niente") }
+                    }
+                    DataType.entries.forEach { t ->
+                        val fromSource = src == null || t in Apps.types(src)
+                        val toDest = job.destinations.isEmpty() || job.destinations.any { t in Apps.types(it) }
+                        val note = when {
+                            !fromSource -> "${job.sourceLabel} ha solo allenamenti"
+                            !toDest -> "nessuna delle destinazioni scelte lo accetta"
+                            src?.kind == Kind.HEALTH_CONNECT && hcApps?.get(src.pkg)?.contains(t) == false -> "nessun dato trovato finora"
+                            else -> null
+                        }
+                        CheckRow(t.label, t in job.types && fromSource && toDest, enabled = fromSource && toDest, note = note) { on ->
+                            job = job.copy(types = if (on) job.types + t else job.types - t)
+                        }
+                    }
+
+                    Heading("4. Quali dati")
+                    RadioRow("Solo quelli passati (una volta)", !job.auto) {
+                        job = job.copy(auto = false, untilDay = job.untilDay ?: LocalDate.now().toEpochDay())
+                    }
+                    RadioRow("Anche i nuovi, in automatico ogni ora", job.auto) {
+                        job = job.copy(auto = true, untilDay = null, fromDay = job.fromDay ?: LocalDate.now().toEpochDay())
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Dal", Modifier.width(40.dp))
+                        OutlinedButton(onClick = { picking = "from" }) { Text(job.fromDay?.let(::fmtDay) ?: "inizio dello storico") }
+                        if (job.fromDay != null) TextButton(onClick = { job = job.copy(fromDay = null) }) { Text("Tutto") }
+                    }
+                    if (!job.auto) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Al", Modifier.width(40.dp))
+                        OutlinedButton(onClick = { picking = "until" }) { Text(job.untilDay?.let(::fmtDay) ?: "oggi") }
+                    }
+                    job.problem()?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+                }
+            },
+            confirmButton = { TextButton(enabled = job.problem() == null, onClick = { onSave(job) }) { Text("Salva") } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text("Annulla") } },
+        )
+
+        picking?.let { which ->
+            DateDialog(
+                initialDay = (if (which == "from") job.fromDay else job.untilDay) ?: LocalDate.now().toEpochDay(),
+                onDismiss = { picking = null },
+                onPicked = { day -> job = if (which == "from") job.copy(fromDay = day) else job.copy(untilDay = day) },
+            )
+        }
+    }
+
+    @Composable
+    private fun FolderRow(label: String, folder: String?, onPick: () -> Unit) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp)) {
+            Text("$label: ${folderName(folder) ?: "nessuna"}", fontSize = 13.sp, modifier = Modifier.weight(1f))
+            TextButton(onClick = onPick) { Text(if (folder == null) "Scegli" else "Cambia") }
+        }
+    }
+
+    @Composable
+    private fun Heading(text: String) {
+        Text(text, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+    }
+
+    @Composable
+    private fun RadioRow(label: String, selected: Boolean, note: String? = null, onSelect: () -> Unit) {
+        Row(
+            Modifier.fillMaxWidth().selectable(selected = selected, onClick = onSelect).padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(selected = selected, onClick = null)
+            Spacer(Modifier.width(8.dp))
+            Column {
+                Text(label, fontSize = 14.sp)
+                note?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+    }
+
+    @Composable
+    private fun CheckRow(
+        label: String,
+        checked: Boolean,
+        enabled: Boolean = true,
+        note: String? = null,
+        onChange: (Boolean) -> Unit,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().toggleable(value = checked, enabled = enabled, onValueChange = onChange).padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
+            Spacer(Modifier.width(8.dp))
+            Column {
+                Text(
+                    label, fontSize = 14.sp,
+                    color = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                )
+                note?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+    }
+
+    @Composable
+    private fun LogSection(log: List<String>) {
+        Section("Registro") {
+            if (log.isEmpty()) Text("Ancora niente.", fontSize = 13.sp)
+            log.forEach { Text(it, fontSize = 12.sp) }
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun DateDialog(initialDay: Long, onDismiss: () -> Unit, onPicked: (Long) -> Unit) {
+        // DatePicker lavora in millisecondi UTC a mezzanotte
+        val state = rememberDatePickerState(initialSelectedDateMillis = initialDay * 86_400_000L)
+        DatePickerDialog(
+            onDismissRequest = onDismiss,
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { onPicked(Math.floorDiv(it, 86_400_000L)) }
+                    onDismiss()
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text("Annulla") } },
+        ) { DatePicker(state = state) }
+    }
+
+    @Composable
+    private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                content()
+            }
+        }
+    }
+}
