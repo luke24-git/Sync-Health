@@ -1,0 +1,306 @@
+package it.pontesalute
+
+import androidx.health.connect.client.records.ExerciseSessionRecord.Companion as E
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.UUID
+
+/** Sport in formato neutro, con i nomi usati da Strava, Health Connect e dai file TCX. */
+enum class Sport(val label: String, val strava: String, val hc: Int, val tcx: String = "Other") {
+    RUN("Corsa", "Run", E.EXERCISE_TYPE_RUNNING, "Running"),
+    TRAIL_RUN("Trail", "TrailRun", E.EXERCISE_TYPE_RUNNING, "Running"),
+    TREADMILL("Tapis roulant", "VirtualRun", E.EXERCISE_TYPE_RUNNING_TREADMILL, "Running"),
+    RIDE("Bici", "Ride", E.EXERCISE_TYPE_BIKING, "Biking"),
+    MTB("Mountain bike", "MountainBikeRide", E.EXERCISE_TYPE_BIKING, "Biking"),
+    GRAVEL("Gravel", "GravelRide", E.EXERCISE_TYPE_BIKING, "Biking"),
+    EBIKE("E-bike", "EBikeRide", E.EXERCISE_TYPE_BIKING, "Biking"),
+    INDOOR_RIDE("Bici da interni", "VirtualRide", E.EXERCISE_TYPE_BIKING_STATIONARY, "Biking"),
+    WALK("Camminata", "Walk", E.EXERCISE_TYPE_WALKING),
+    HIKE("Escursione", "Hike", E.EXERCISE_TYPE_HIKING),
+    SWIM_OPEN("Nuoto in acque libere", "Swim", E.EXERCISE_TYPE_SWIMMING_OPEN_WATER),
+    SWIM_POOL("Nuoto in piscina", "Swim", E.EXERCISE_TYPE_SWIMMING_POOL),
+    STRENGTH("Pesi", "WeightTraining", E.EXERCISE_TYPE_STRENGTH_TRAINING),
+    CROSSFIT("Crossfit", "Crossfit", E.EXERCISE_TYPE_STRENGTH_TRAINING),
+    HIIT("HIIT", "HighIntensityIntervalTraining", E.EXERCISE_TYPE_HIGH_INTENSITY_INTERVAL_TRAINING),
+    YOGA("Yoga", "Yoga", E.EXERCISE_TYPE_YOGA),
+    PILATES("Pilates", "Pilates", E.EXERCISE_TYPE_PILATES),
+    ROWING("Canottaggio", "Rowing", E.EXERCISE_TYPE_ROWING),
+    ROWING_MACHINE("Vogatore", "VirtualRow", E.EXERCISE_TYPE_ROWING_MACHINE),
+    SKI("Sci", "AlpineSki", E.EXERCISE_TYPE_SKIING),
+    NORDIC_SKI("Sci di fondo", "NordicSki", E.EXERCISE_TYPE_SKIING),
+    SNOWBOARD("Snowboard", "Snowboard", E.EXERCISE_TYPE_SNOWBOARDING),
+    SNOWSHOE("Ciaspole", "Snowshoe", E.EXERCISE_TYPE_SNOWSHOEING),
+    ELLIPTICAL("Ellittica", "Elliptical", E.EXERCISE_TYPE_ELLIPTICAL),
+    STAIRS("Stepper", "StairStepper", E.EXERCISE_TYPE_STAIR_CLIMBING_MACHINE),
+    KAYAK("Kayak", "Kayaking", E.EXERCISE_TYPE_PADDLING),
+    CANOE("Canoa", "Canoeing", E.EXERCISE_TYPE_PADDLING),
+    SUP("SUP", "StandUpPaddling", E.EXERCISE_TYPE_PADDLING),
+    SAIL("Vela", "Sail", E.EXERCISE_TYPE_SAILING),
+    SURF("Surf", "Surfing", E.EXERCISE_TYPE_SURFING),
+    ICE_SKATE("Pattinaggio su ghiaccio", "IceSkate", E.EXERCISE_TYPE_ICE_SKATING),
+    INLINE_SKATE("Pattini", "InlineSkate", E.EXERCISE_TYPE_SKATING),
+    CLIMB("Arrampicata", "RockClimbing", E.EXERCISE_TYPE_ROCK_CLIMBING),
+    TENNIS("Tennis", "Tennis", E.EXERCISE_TYPE_TENNIS),
+    BADMINTON("Badminton", "Badminton", E.EXERCISE_TYPE_BADMINTON),
+    TABLE_TENNIS("Ping pong", "TableTennis", E.EXERCISE_TYPE_TABLE_TENNIS),
+    SQUASH("Squash", "Squash", E.EXERCISE_TYPE_SQUASH),
+    SOCCER("Calcio", "Soccer", E.EXERCISE_TYPE_SOCCER),
+    GOLF("Golf", "Golf", E.EXERCISE_TYPE_GOLF),
+    WHEELCHAIR("Carrozzina", "Wheelchair", E.EXERCISE_TYPE_WHEELCHAIR),
+    OTHER("Allenamento", "Workout", E.EXERCISE_TYPE_OTHER_WORKOUT);
+
+    companion object {
+        private val STRAVA_ALIASES = mapOf(
+            "BackcountrySki" to SKI, "RollerSki" to NORDIC_SKI, "EMountainBikeRide" to MTB,
+            "Velomobile" to RIDE, "Handcycle" to RIDE, "Windsurf" to SAIL, "Kitesurf" to SAIL,
+            "Skateboard" to INLINE_SKATE, "Racquetball" to SQUASH, "Pickleball" to SQUASH,
+        )
+
+        /** Parole chiave per riconoscere lo sport dal testo dei file GPX e TCX, in ordine di priorità. */
+        private val WORDS = listOf(
+            "trail" to TRAIL_RUN, "treadmill" to TREADMILL, "run" to RUN,
+            "virtual" to INDOOR_RIDE, "indoor" to INDOOR_RIDE, "mountain" to MTB, "gravel" to GRAVEL,
+            "ebike" to EBIKE, "e-bike" to EBIKE, "cycl" to RIDE, "bik" to RIDE, "ride" to RIDE,
+            "walk" to WALK, "hik" to HIKE, "swim" to SWIM_OPEN, "row" to ROWING,
+            "nordic" to NORDIC_SKI, "cross country" to NORDIC_SKI, "snowboard" to SNOWBOARD, "ski" to SKI,
+            "yoga" to YOGA, "pilates" to PILATES, "strength" to STRENGTH, "weight" to STRENGTH,
+            "hiit" to HIIT, "elliptical" to ELLIPTICAL, "kayak" to KAYAK, "canoe" to CANOE,
+            "paddl" to SUP, "sail" to SAIL, "surf" to SURF, "skat" to INLINE_SKATE, "climb" to CLIMB,
+            "tennis" to TENNIS, "soccer" to SOCCER, "football" to SOCCER, "golf" to GOLF,
+        )
+
+        fun fromStrava(type: String?): Sport =
+            entries.firstOrNull { it.strava == type } ?: STRAVA_ALIASES[type] ?: OTHER
+
+        fun fromHc(type: Int): Sport = entries.firstOrNull { it.hc == type } ?: OTHER
+
+        /** Sport da un testo libero ("running", "Biking", "Ride"…). */
+        fun fromText(text: String?): Sport {
+            if (text.isNullOrBlank()) return OTHER
+            entries.firstOrNull { it.strava.equals(text, ignoreCase = true) }?.let { return it }
+            val t = text.lowercase()
+            return WORDS.firstOrNull { it.first in t }?.second ?: OTHER
+        }
+    }
+}
+
+/** Tipi di dati che si possono sincronizzare. [file] è il nome usato per i file CSV. */
+enum class DataType(val label: String, val file: String, val alias: String) {
+    WORKOUTS("Allenamenti", "allenamenti", "workouts"),
+    STEPS("Passi", "passi", "steps"),
+    HEART_RATE("Frequenza cardiaca", "battito", "heart_rate"),
+    SLEEP("Sonno", "sonno", "sleep"),
+    WEIGHT("Peso", "peso", "weight"),
+    BODY_FAT("Grasso corporeo", "grasso_corporeo", "body_fat"),
+    BLOOD_PRESSURE("Pressione sanguigna", "pressione", "blood_pressure"),
+    OXYGEN("Ossigeno nel sangue", "ossigeno", "oxygen"),
+    GLUCOSE("Glicemia", "glicemia", "glucose");
+
+    companion object {
+        /** Tipo di dati di un file CSV dal suo nome (es. "passi_2026-11.csv"). */
+        fun fromFileName(name: String): DataType? {
+            val n = name.lowercase()
+            return entries.firstOrNull { it != WORKOUTS && (n.startsWith(it.file) || n.startsWith(it.alias)) }
+        }
+    }
+}
+
+/** Allenamento in formato neutro, comune a tutte le app. */
+data class Workout(
+    /** Chiave stabile ("strava-123", "hc-<id>", "file-<nome>"): serve a non creare doppioni. */
+    val key: String,
+    val name: String,
+    val sport: Sport,
+    val start: Instant,
+    val offset: ZoneOffset,
+    val elapsedSec: Long,
+    val distanceM: Double = 0.0,
+    val elevationGainM: Double = 0.0,
+    val calories: Double = 0.0,
+    val description: String? = null,
+    val deviceName: String? = null,
+    val manual: Boolean = false,
+    /** (secondi dall'inizio, bpm) */
+    val heartRate: List<Pair<Int, Int>> = emptyList(),
+    val route: List<RoutePoint> = emptyList(),
+) {
+    val end: Instant get() = start.plusSeconds(elapsedSec.coerceAtLeast(1))
+}
+
+/** Punto GPS: secondi dall'inizio, latitudine, longitudine, altitudine (se presente). */
+data class RoutePoint(val t: Int, val lat: Double, val lng: Double, val alt: Double?)
+
+/**
+ * Una misura: passi in un intervallo, un battito, un peso, una pressione (value = sistolica,
+ * value2 = diastolica)… Per il sonno c'è una riga per la sessione ([stage] = [SESSION]) e una per fase.
+ */
+data class Sample(
+    val start: Instant,
+    val end: Instant = start,
+    val offset: ZoneOffset? = null,
+    val value: Double = 0.0,
+    val value2: Double = 0.0,
+    val stage: Int = SESSION,
+) {
+    companion object {
+        const val SESSION = -1
+    }
+}
+
+/** Dati letti da una sorgente, pronti da scrivere. */
+sealed interface Payload {
+    data class Training(val workout: Workout) : Payload
+    data class Series(val type: DataType, val samples: List<Sample>, val label: String) : Payload
+}
+
+/** Come si raggiunge un'app. */
+enum class Kind { HEALTH_CONNECT, STRAVA, FILES }
+
+/**
+ * Un'app sorgente o destinazione. Come sorgente Health Connect ha [pkg]: l'app che ha scritto i dati
+ * (Samsung Health, Zepp, Fitbit…). Come destinazione [pkg] è null: si scrive in Health Connect e da lì
+ * leggono Samsung Health e le altre app collegate.
+ */
+data class AppRef(val kind: Kind, val pkg: String? = null) {
+    val id: String get() = if (pkg == null) kind.name else "${kind.name}:$pkg"
+
+    companion object {
+        val HEALTH_CONNECT = AppRef(Kind.HEALTH_CONNECT)
+        val STRAVA = AppRef(Kind.STRAVA)
+        val FILES = AppRef(Kind.FILES)
+
+        fun parse(id: String) = AppRef(Kind.valueOf(id.substringBefore(':')), id.substringAfter(':', "").ifEmpty { null })
+    }
+}
+
+/** Nomi e possibilità delle app. */
+object Apps {
+    const val SAMSUNG_HEALTH = "com.sec.android.app.shealth"
+    const val ZEPP = "com.huami.watch.hmwatchmanager"
+
+    private val names = mapOf(
+        SAMSUNG_HEALTH to "Samsung Health",
+        ZEPP to "Zepp",
+        "com.xiaomi.hm.health" to "Zepp Life",
+        "com.google.android.apps.fitness" to "Google Fit",
+        "com.fitbit.FitbitMobile" to "Fitbit",
+        "com.garmin.android.apps.connectmobile" to "Garmin Connect",
+        "com.strava" to "App Strava",
+        "fi.polar.polarflow" to "Polar Flow",
+        "com.stt.android.suunto" to "Suunto",
+        "com.ouraring.oura" to "Oura",
+        "com.withings.wiscale2" to "Withings",
+        "com.mi.health" to "Mi Fitness",
+        "com.huawei.health" to "Huawei Health",
+        "com.myfitnesspal.android" to "MyFitnessPal",
+    )
+
+    /** Nomi letti dal telefono per le app che non sono nell'elenco sopra. */
+    val learned = mutableMapOf<String, String>()
+
+    fun name(pkg: String): String = names[pkg] ?: learned[pkg] ?: pkg
+
+    fun label(ref: AppRef): String = when (ref.kind) {
+        Kind.HEALTH_CONNECT -> ref.pkg?.let(::name) ?: "Samsung Health e Health Connect"
+        Kind.STRAVA -> "Strava"
+        Kind.FILES -> "File"
+    }
+
+    /** Dati che si possono leggere da [ref] (e scrivere, è lo stesso insieme). Strava ha solo allenamenti. */
+    fun types(ref: AppRef): Set<DataType> =
+        if (ref.kind == Kind.STRAVA) setOf(DataType.WORKOUTS) else DataType.entries.toSet()
+}
+
+/** Stringa JSON opzionale: null se manca, è vuota o vale null. */
+internal fun JSONObject.str(key: String): String? =
+    if (isNull(key)) null else optString(key).takeIf { it.isNotBlank() }
+
+/** Una sincronizzazione: una sorgente, una o più destinazioni, i dati scelti e un periodo. */
+data class SyncJob(
+    val id: String = UUID.randomUUID().toString(),
+    val source: AppRef? = null,
+    /** Nome della sorgente com'era al momento della scelta (per i titoli). */
+    val sourceName: String = "",
+    val destinations: Set<AppRef> = emptySet(),
+    val types: Set<DataType> = setOf(DataType.WORKOUTS),
+    /** Primo giorno (epoch day), null = tutto lo storico. */
+    val fromDay: Long? = null,
+    /** Ultimo giorno (epoch day), null = fino a oggi. */
+    val untilDay: Long? = null,
+    /** Ripete la sincronizzazione ogni ora per i dati nuovi. */
+    val auto: Boolean = false,
+    /** Cartella da cui importare i file (sorgente File). */
+    val importFolder: String? = null,
+    /** Cartella in cui salvare i file (destinazione File). */
+    val exportFolder: String? = null,
+) {
+    val sourceLabel: String get() = sourceName.ifBlank { source?.let(Apps::label) ?: "?" }
+    val title: String get() = "$sourceLabel → " + destinations.sortedBy { it.kind }.joinToString(", ") { Apps.label(it) }
+
+    /** Perché [dest] non si può scegliere con questa sorgente (null = si può). */
+    fun whyNot(dest: AppRef): String? = when {
+        source == null || dest.kind != source.kind -> null
+        dest.kind == Kind.HEALTH_CONNECT ->
+            "$sourceLabel scrive già in Health Connect: Samsung Health e le altre app collegate leggono i suoi dati da lì"
+        dest.kind == Kind.STRAVA -> "la sorgente è già Strava"
+        else -> "la sorgente è già una cartella di file"
+    }
+
+    /** Dati che arrivano davvero in [dest]: quelli scelti che la sorgente ha e [dest] accetta. */
+    fun typesFor(dest: AppRef): Set<DataType> {
+        val src = source ?: return emptySet()
+        return types.filter { it in Apps.types(src) && it in Apps.types(dest) }.toSet()
+    }
+
+    /** Toglie le destinazioni non compatibili con la sorgente. */
+    fun sanitized() = copy(destinations = destinations.filter { whyNot(it) == null }.toSet())
+
+    /** Cosa manca perché la sincronizzazione abbia senso (null = va bene). */
+    fun problem(): String? {
+        val src = source ?: return "Scegli da dove leggere i dati"
+        val empty = destinations.firstOrNull { typesFor(it).isEmpty() }
+        return when {
+            types.isEmpty() -> "Scegli almeno un tipo di dati"
+            types.none { it in Apps.types(src) } -> "${sourceLabel} non ha nessuno dei dati scelti"
+            destinations.isEmpty() -> "Scegli almeno una destinazione"
+            empty != null -> "${Apps.label(empty)} non accetta nessuno dei dati scelti"
+            src.kind == Kind.FILES && importFolder == null -> "Scegli la cartella da cui importare"
+            AppRef.FILES in destinations && exportFolder == null -> "Scegli la cartella in cui salvare i file"
+            fromDay != null && untilDay != null && fromDay > untilDay -> "La data di inizio è dopo quella di fine"
+            else -> null
+        }
+    }
+
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("source", source?.id)
+        .put("sourceName", sourceName)
+        .put("destinations", JSONArray(destinations.map { it.id }))
+        .put("types", JSONArray(types.map { it.name }))
+        .put("fromDay", fromDay)
+        .put("untilDay", untilDay)
+        .put("auto", auto)
+        .put("importFolder", importFolder)
+        .put("exportFolder", exportFolder)
+
+    companion object {
+        fun fromJson(o: JSONObject): SyncJob {
+            fun day(k: String) = if (o.isNull(k) || !o.has(k)) null else o.getLong(k)
+            fun list(k: String) = o.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
+            return SyncJob(
+                id = o.getString("id"),
+                source = o.str("source")?.let(AppRef::parse),
+                sourceName = o.str("sourceName").orEmpty(),
+                destinations = list("destinations").map(AppRef::parse).toSet(),
+                types = list("types").mapNotNull { n -> DataType.entries.firstOrNull { it.name == n } }.toSet(),
+                fromDay = day("fromDay"),
+                untilDay = day("untilDay"),
+                auto = o.optBoolean("auto", false),
+                importFolder = o.str("importFolder"),
+                exportFolder = o.str("exportFolder"),
+            )
+        }
+    }
+}
