@@ -28,7 +28,7 @@ Per ogni sincronizzazione scegli cosa copiare (oppure **Tutto**):
 | Sorgente | Dati | Come legge |
 |---|---|---|
 | Le app che scrivono in Health Connect: Samsung Health, Zepp, Fitbit, Google Fit e le altre presenti sul telefono | tutti quelli che l'app ha scritto | Health Connect |
-| Strava | allenamenti | API di Strava, gratis con una tua app API |
+| Strava (app) | allenamenti con GPS: durata, distanza, calorie | Health Connect, dove li scrive l'app Strava; basta l'account gratuito |
 | Intervals.icu | allenamenti; passi, battito a riposo, HRV, VO2 max, respirazione, pressione, ossigeno, glicemia, peso, grasso corporeo (un valore al giorno) | API di Intervals.icu, con la tua chiave API |
 | Oura | allenamenti (con il battito), passi, frequenza cardiaca, sonno con le fasi, HRV, battito a riposo, ossigeno, VO2 max | API di Oura, con una tua app sviluppatore |
 | Polar Flow | allenamenti degli ultimi 30 giorni, con il file FIT | API Polar AccessLink, con una tua app sviluppatore |
@@ -41,7 +41,6 @@ ciascuna.
 | Destinazione | Dati | Come scrive |
 |---|---|---|
 | Samsung Health e Health Connect | tutti | in Health Connect, da cui leggono Samsung Health e le altre app collegate |
-| Strava | allenamenti | caricamento con battito e percorso GPS |
 | Intervals.icu | gli stessi della sorgente Intervals.icu | allenamenti come file FIT, gli altri dati come valori del giorno |
 | File (cartella o Google Drive) | tutti | per ogni allenamento un file TCX, GPX, FIT o KML (scegli tu, anche più di uno); un CSV per tipo di dati e mese |
 
@@ -50,8 +49,11 @@ ciascuna.
   di scriverne.
 - **Da un'app di Health Connect a Samsung Health** non serve copiare nulla: i dati sono già in Health
   Connect e Samsung Health li legge da lì. Basta collegare le due app a Health Connect (vedi sotto).
-  Per lo stesso motivo non si può scegliere Strava → Strava, Intervals.icu → Intervals.icu né File →
-  File.
+  Per lo stesso motivo non si può scegliere Intervals.icu → Intervals.icu né File → File.
+- **Strava** non è una destinazione automatica: l'app Strava non legge da Health Connect e il
+  caricamento automatico richiede le chiavi API, che Strava dà solo agli abbonati. Con l'account
+  gratuito si sincronizza verso **File** in formato FIT e si caricano i file dal sito di Strava
+  (pulsante **Carica file su Strava** nella pagina di Strava dell'app).
 
 ### Perché passa da Health Connect
 
@@ -91,8 +93,7 @@ un'altra. Dal menu **⋮** in alto si aprono:
 
 Esempi:
 
-- **Strava → Samsung Health**, solo allenamenti: lo storico di Strava in Samsung Health.
-- **Samsung Health → Strava**, in automatico: i nuovi allenamenti caricati su Strava ogni 15 minuti.
+- **Strava → Samsung Health**, solo allenamenti: gli allenamenti registrati con Strava in Samsung Health.
 - **Zepp → File**, passi, sonno e battito: una copia dei dati in CSV.
 - **Samsung Health → Intervals.icu**, allenamenti, peso e HRV: allenamenti e valori del giorno per
   l'analisi dell'allenamento.
@@ -116,7 +117,6 @@ Menu **⋮** di una sincronizzazione:
 - **Health Connect**: prima di scrivere un allenamento controlla se ce n'è già uno alla stessa ora,
   di qualsiasi app, e in quel caso lo salta. Per gli altri dati salta i valori che un'altra app ha già
   scritto per lo stesso momento.
-- **Strava**: salta l'allenamento se su Strava ce n'è già uno iniziato entro 2 minuti.
 - **Intervals.icu**: riconosce da sé gli allenamenti già presenti; i valori del giorno vengono
   aggiornati, non duplicati.
 - **File**: un file con lo stesso nome viene riscritto, non duplicato.
@@ -124,7 +124,7 @@ Menu **⋮** di una sincronizzazione:
 
 ## Configurazione
 
-Tutto è gratuito: l'app, Health Connect, l'API di Strava e Android Studio, se vuoi ricompilarla.
+Tutto è gratuito: l'app, Health Connect e Android Studio, se vuoi ricompilarla.
 
 ### 1. Installa l'app
 
@@ -157,40 +157,25 @@ impostate si perdono.
 
 ### 3. Strava (solo se lo usi)
 
-**Senza chiavi e senza abbonamenti (consigliato).** L'app Strava per Android scrive in Health
-Connect gli allenamenti con GPS (durata, distanza, calorie). Collegala a Health Connect dalle sue
-impostazioni, poi crea una sincronizzazione con **Strava (app)** come sorgente: Sync-Health legge
-da Health Connect. Vale anche per le app **Oura**, **Polar Flow** e **Withings**, che scrivono in
-Health Connect i loro dati. In **App collegate** compare "Collegato tramite Health Connect".
+Basta l'account Strava gratuito: non servono chiavi API né abbonamenti.
 
-Limiti di questa strada: si leggono solo i dati che l'app scrive in Health Connect (per Strava
-niente percorso né battito, e solo dal collegamento in poi), e non si possono caricare attività su
-Strava.
+1. Nell'app **Strava** apri **Tu** → ingranaggio → **Gestisci app e dispositivi** →
+   **Health Connect** e consenti a Strava di scrivere i dati. Da quel momento Strava scrive in
+   Health Connect gli allenamenti con GPS (durata, distanza, calorie).
+2. In Sync-Health crea una sincronizzazione con **Strava (app)** come sorgente. In **App collegate**
+   Strava risulta "Collegato tramite Health Connect".
 
-**Con le chiavi API.** Per leggere dal tuo account tutto lo storico e caricare attività su Strava
-servono le chiavi API, che dal 2026 Strava dà solo a chi ha l'abbonamento. Nella pagina di Strava
-dell'app tocca **Accesso con le chiavi API** e segui questi passi:
+Vale anche per le app **Oura**, **Polar Flow** e **Withings**, che scrivono in Health Connect i
+loro dati.
 
-Tutti gli accessi avvengono nel **browser predefinito del telefono** (Chrome, Samsung Internet,
-Firefox…), dove puoi essere già collegato e dove funziona anche "Accedi con Google". L'app non
-vede mai la tua password.
+Limiti: si leggono solo i dati che l'app Strava scrive in Health Connect (niente percorso né
+battito, e solo dal collegamento in poi).
 
-1. Nell'app premi **Apri la pagina di Strava nel browser**: si apre
-   <https://www.strava.com/settings/api>. Accedi con il tuo account Strava.
-2. Se non hai ancora un'app API, creala lì:
-   - Application Name: quello che vuoi; Category: una qualsiasi; Website: `http://localhost`
-   - **Authorization Callback Domain: `localhost`**
-   - Se Strava te lo chiede, carica un'icona qualsiasi.
-3. Copia il **Client ID** e torna in Sync-Health: l'app lo incolla da sola. Poi, di nuovo nel
-   browser, copia il **Client Secret** (se è nascosto tocca **show**) e torna: anche quello viene
-   incollato. Puoi sempre scriverli o correggerli a mano nei campi.
-4. Premi **Accedi con Strava**: la pagina di autorizzazione si apre nel browser. Lascia spuntate
-   tutte le caselle:
-   - l'accesso alle attività private, per leggerle tutte;
-   - il caricamento delle attività, se usi Strava come destinazione.
-5. Dopo **Autorizza** il browser riapre Sync-Health, che completa il collegamento.
-
-L'app API resta tua: funziona con il tuo account e non serve chiedere approvazioni a Strava.
+**Portare allenamenti su Strava.** L'app Strava non legge da Health Connect e il caricamento
+automatico richiede le chiavi API, che Strava dà solo agli abbonati. Con l'account gratuito:
+crea una sincronizzazione verso **File** in formato **FIT**, poi in **App collegate** → **Strava**
+premi **Carica file su Strava**: si apre la pagina di caricamento di Strava nel browser, dove
+scegli i file.
 
 ### 4. Intervals.icu (solo se lo usi)
 
@@ -203,7 +188,7 @@ La chiave resta sul telefono, nelle preferenze private dell'app.
 
 ### 5. Oura, Polar, Withings (solo se li usi)
 
-Come per Strava, crei gratis una tua app sviluppatore sul sito del servizio e l'account resta tuo:
+Per leggere dall'account (e non dalla loro app) crei gratis una tua app sviluppatore sul sito del servizio e l'account resta tuo:
 
 | Servizio | Dove si crea l'app sviluppatore | Note |
 |---|---|---|
@@ -338,9 +323,6 @@ I file CSV che l'app salva hanno questo stesso formato, quindi si possono anche 
 
 ## Limiti
 
-- **Strava** limita le richieste di ogni app API: di base circa 100 letture ogni 15 minuti e 1.000
-  al giorno, quindi circa 500 allenamenti letti al giorno. Caricare su Strava ne richiede di più.
-  Quando arriva al limite, l'app si ferma e riprende da sola.
 - **Percorsi GPS**: quando la sorgente è un'app di Health Connect, Health Connect di solito non
   permette di leggere i percorsi GPS scritti da altre app. Gli altri dati vengono copiati.
 - **Quanto indietro legge Samsung Health**: Samsung non documenta fino a quanto indietro importa i

@@ -319,6 +319,12 @@ class MainActivity : ComponentActivity() {
         log = prefs.log,
     )
 
+    /**
+     * L'accesso diretto all'account Strava compare solo se l'app è stata compilata con le chiavi
+     * o se era già collegata: le chiavi API Strava richiedono l'abbonamento e non vengono chieste.
+     */
+    private fun stravaAccount() = BuiltInKeys.has("STRAVA") || prefs.isConnected
+
     /** Sorgenti tra cui scegliere, in ordine alfabetico: le app di Health Connect, Strava e i file. */
     private fun sourceOptions(): List<SourceOption> {
         val found = hcApps.orEmpty()
@@ -334,11 +340,9 @@ class MainActivity : ComponentActivity() {
             }
             SourceOption(AppRef(Kind.HEALTH_CONNECT, pkg), Apps.name(pkg), note)
         }
-        val others = listOf(
-            SourceOption(
-                AppRef.STRAVA, "Strava (account)",
-                "allenamenti dal tuo account, anche quelli vecchi; servono le chiavi API, che Strava dà solo con l'abbonamento",
-            ),
+        val others = listOfNotNull(
+            SourceOption(AppRef.STRAVA, "Strava (account)", "allenamenti dal tuo account Strava, anche quelli vecchi")
+                .takeIf { stravaAccount() },
             SourceOption(AppRef.INTERVALS, "Intervals.icu", "allenamenti e valori giornalieri (peso, HRV, battito a riposo…)"),
             SourceOption(AppRef(Kind.OURA), "Oura", "dall'account Oura: sonno, battito, HRV, passi, allenamenti…"),
             SourceOption(AppRef(Kind.POLAR), "Polar Flow", "allenamenti degli ultimi 30 giorni, dall'account Polar"),
@@ -632,8 +636,10 @@ class MainActivity : ComponentActivity() {
         "Un'app non compare tra le sorgenti" to "Sync-Health legge le app tramite Health Connect: apri l'app e collegala " +
             "a Health Connect dalle sue impostazioni (Samsung Health: Impostazioni → Health Connect; Zepp: Profilo → " +
             "Collega account di terze parti). Poi concedi a Sync-Health i permessi di lettura.",
-        "Strava chiede l'abbonamento" to "Per leggere gli allenamenti non serve: collega l'app Strava a Health Connect e " +
-            "scegli «Strava (app)» come sorgente. Le chiavi API servono solo per caricare attività su Strava.",
+        "Strava con l'account gratuito" to "Per leggere gli allenamenti collega l'app Strava a Health Connect (in Strava: " +
+            "Tu → ingranaggio → Gestisci app e dispositivi → Health Connect) e scegli «Strava (app)» come sorgente. " +
+            "Per portarli su Strava sincronizza verso File in formato FIT e caricali da App collegate → Strava → " +
+            "Carica file su Strava.",
         "I passi non coincidono tra le app" to "Più app possono contare i passi insieme (il telefono e l'orologio). In " +
             "Health Connect, in Dati e accesso → Attività → Passi, metti in cima l'app che deve avere la priorità.",
         "Ho dati doppi" to "Sync-Health controlla che un dato non sia già presente prima di scriverlo. Se un'altra app scrive " +
@@ -795,22 +801,16 @@ class MainActivity : ComponentActivity() {
                 }
                 else -> {
                     FreeWay(Apps.STRAVA_APP, "Strava")
-                    var keys by remember { mutableStateOf(prefs.clientId.isNotBlank()) }
                     HorizontalDivider(color = Line)
-                    TextButton(onClick = { keys = !keys }) {
-                        Text(if (keys) "Nascondi l'accesso con le chiavi API" else "Accesso con le chiavi API (serve l'abbonamento Strava)")
-                    }
-                    if (keys) Text(
-                        "Con le chiavi API Sync-Health legge dal tuo account anche gli allenamenti vecchi e può caricarne " +
-                            "di nuovi su Strava. Dal 2026 Strava dà le chiavi solo agli abbonati. Accedi a Strava nel " +
-                            "browser e apri la tua app API (Authorization Callback Domain: localhost). Copia Client ID " +
-                            "e poi Client Secret: tornando qui, l'app li incolla da sola.",
+                    Text("Portare allenamenti su Strava", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                    Text(
+                        "Strava non legge da Health Connect e non accetta caricamenti automatici senza abbonamento. " +
+                            "Va bene l'account gratuito così: crea una sincronizzazione verso File in formato FIT, poi " +
+                            "carica i file dal sito di Strava, nel browser del telefono.",
                         fontSize = 13.sp,
                     )
-                    if (keys) KeysForm("STRAVA", "Strava", "https://www.strava.com/settings/api", prefs.clientId, prefs.clientSecret) { id, secret ->
-                        prefs.clientId = id
-                        prefs.clientSecret = secret
-                        openInBrowser(StravaApi(prefs).authorizeUri())
+                    OutlinedButton(onClick = { openInBrowser(Uri.parse("https://www.strava.com/upload/select")) }) {
+                        Text("Carica file su Strava")
                     }
                 }
             }
@@ -1086,9 +1086,9 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun DestStep(job: SyncJob, set: (SyncJob) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val destinations = listOf(
+            val destinations = listOfNotNull(
                 Triple(AppRef.HEALTH_CONNECT, "Samsung Health e Health Connect", "da lì leggono Samsung Health e le altre app collegate"),
-                Triple(AppRef.STRAVA, "Strava", "solo allenamenti; servono le chiavi API (abbonamento Strava)"),
+                Triple(AppRef.STRAVA, "Strava", "allenamenti caricati sul tuo account").takeIf { stravaAccount() },
                 Triple(AppRef.INTERVALS, "Intervals.icu", "allenamenti in FIT e valori giornalieri: peso, HRV, passi…"),
                 Triple(AppRef.FILES, "File (cartella o Google Drive)", "allenamenti in FIT, TCX, GPX o KML e riepiloghi CSV"),
             )
