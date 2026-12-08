@@ -62,7 +62,11 @@ corporeo, pressione, ossigeno e glicemia, in entrambe le direzioni.
 
 ## Come si usa
 
-1. Premi **+ Nuova sincronizzazione** e scegli:
+La schermata principale elenca le sincronizzazioni: tocca una riga per vederne i dettagli e i
+comandi. Dal menu **⋮** in alto si aprono **App collegate** (Health Connect, Strava,
+Intervals.icu, Oura, Polar, Withings, ognuna con il suo stato e la sua pagina) e **Registro**.
+
+1. Premi **+** in basso a destra e scegli:
    1. **Da dove leggere**: un'app, Strava, Intervals.icu, Oura, Polar, Withings o una cartella di
       file.
    2. **Dove scrivere**: una o più destinazioni. Per **File** scegli anche i formati degli
@@ -73,7 +77,7 @@ corporeo, pressione, ossigeno e glicemia, in entrambe le direzioni.
    4. **Quali dati**: **Solo quelli passati (una volta)**, con le date **Dal** e **Al**, oppure
       **Anche i nuovi, in automatico ogni 15 minuti** (il minimo che Android consente; con il
       telefono in risparmio energetico può passare qualche minuto in più).
-2. Premi **Salva**, poi **Prova con 3**: l'app copia il più vecchio, il più recente e uno a metà.
+2. Premi **Salva**, tocca la sincronizzazione e premi **Prova con 3**: l'app copia il più vecchio, il più recente e uno a metà.
    Controlla il risultato nell'app di destinazione; può servire qualche minuto.
 3. Se va bene, premi **Sincronizza**. Puoi chiudere l'app: continua da sola e, se Strava blocca
    temporaneamente le richieste, riprende quando il limite si azzera.
@@ -133,7 +137,7 @@ impostate si perdono.
 
 ### 2. Health Connect
 
-1. Nell'app, nella sezione **Health Connect**, premi **Concedi permessi** e consenti tutto. Se
+1. Nell'app apri **⋮** → **App collegate** → **Health Connect** e premi **Concedi permessi** e consenti tutto. Se
    compaiono, consenti anche l'accesso allo storico e in background.
 2. Collega a Health Connect le app che vuoi usare, dalle loro impostazioni:
    - **Samsung Health**: Impostazioni → Health Connect. Consenti lettura e scrittura dei dati che ti
@@ -223,8 +227,9 @@ di RAM e circa 8 GB liberi sul disco.
 4. Lo script crea il telefono virtuale **Sync-Health**, lo avvia, installa l'ultima release
    dell'app, copia i file di esempio in `Download/sync-health-esempi` e apre l'app.
 5. Nell'app:
-   1. Premi **Concedi permessi** e consenti tutto.
-   2. Premi **+ Nuova sincronizzazione**, scegli **File** e la cartella
+   1. Dal menu **⋮** apri **App collegate** → **Health Connect**, premi **Concedi permessi** e
+      consenti tutto.
+   2. Torna indietro, premi **+**, scegli **File** e la cartella
       `Download/sync-health-esempi` (**Usa questa cartella**, poi **Consenti**).
    3. In **Dove scrivere** scegli **Samsung Health e Health Connect**, in **Cosa sincronizzare**
       premi **Tutto**, poi **Salva** e **Sincronizza**.

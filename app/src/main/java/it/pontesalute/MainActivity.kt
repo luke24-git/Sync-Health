@@ -6,7 +6,14 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -173,7 +180,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         handleOAuthRedirect(intent)
-        setContent { MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF1E6FD9))) { Screen() } }
+        setContent { MaterialTheme(
+                colorScheme = lightColorScheme(
+                    primary = Color(0xFF1E6FD9),
+                    background = Color.White,
+                    surface = Color.White,
+                    surfaceContainerHigh = Color.White,
+                    surfaceContainerHighest = Color(0xFFF3F4F6),
+                ),
+            ) { Screen() } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -341,33 +356,78 @@ class MainActivity : ComponentActivity() {
         var editing by remember { mutableStateOf<SyncJob?>(null) }
         var deleting by remember { mutableStateOf<SyncJob?>(null) }
 
-        Scaffold(topBar = { AppBar() }) { pad ->
-            Column(
-                Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    "Copia i tuoi dati di salute e sport da un'app all'altra. Scegli da dove leggerli, dove scriverli " +
-                        "e quali dati sincronizzare: allenamenti, passi, sonno, battito, peso e altri.",
-                    fontSize = 14.sp,
+        var page by remember { mutableStateOf("home") }
+        var menu by remember { mutableStateOf(false) }
+        BackHandler(enabled = page != "home") { page = if (page in SERVICES) "apps" else "home" }
+
+        val title = when (page) {
+            "home" -> "Sync-Health"
+            "apps" -> "App collegate"
+            "log" -> "Registro"
+            else -> serviceLabel(page)
+        }
+        Scaffold(
+            containerColor = Color.White,
+            topBar = {
+                TopBar(
+                    title = title,
+                    onBack = if (page == "home") null else ({ page = if (page in SERVICES) "apps" else "home" }),
+                    actions = {
+                        if (page == "home") Box {
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menu") }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(text = { Text("App collegate") }, onClick = { menu = false; page = "apps" })
+                                DropdownMenuItem(text = { Text("Registro") }, onClick = { menu = false; page = "log" })
+                            }
+                        }
+                    },
                 )
-
-                Text("Sincronizzazioni", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                if (ui.jobs.isEmpty()) Text("Nessuna sincronizzazione. Creane una qui sotto.", fontSize = 14.sp)
-                ui.jobs.forEach { j ->
-                    val mine = work.filter { JobWorker.tagFor(j.job.id) in it.tags }
-                    val running = mine.any { it.state == WorkInfo.State.RUNNING }
-                    val scheduled = !running && mine.any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }
-                    JobCard(j, running, scheduled, onEdit = { editing = j.job }, onDelete = { deleting = j.job })
+            },
+            floatingActionButton = {
+                if (page == "home") FloatingActionButton(
+                    onClick = { editing = SyncJob(untilDay = LocalDate.now().toEpochDay()) },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = Color.White,
+                ) { Icon(Icons.Default.Add, "Nuova sincronizzazione") }
+            },
+        ) { pad ->
+            Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState())) {
+                when (page) {
+                    "home" -> {
+                        if (ui.jobs.isEmpty()) Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 96.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("Nessuna sincronizzazione", fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                            Text(
+                                "Tocca + per scegliere da quale app leggere i dati e in quali scriverli.",
+                                fontSize = 14.sp, color = Muted,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            )
+                        }
+                        ui.jobs.forEach { j ->
+                            val mine = work.filter { JobWorker.tagFor(j.job.id) in it.tags }
+                            val running = mine.any { it.state == WorkInfo.State.RUNNING }
+                            val scheduled = !running && mine.any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }
+                            JobCard(j, running, scheduled, onEdit = { editing = j.job }, onDelete = { deleting = j.job })
+                            HorizontalDivider(color = Line)
+                        }
+                        Spacer(Modifier.height(96.dp))
+                    }
+                    "apps" -> SERVICES.forEach { s ->
+                        ListRow(serviceLabel(s), serviceStatus(s, ui), onClick = { page = s })
+                        HorizontalDivider(color = Line)
+                    }
+                    "log" -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (ui.log.isEmpty()) Text("Ancora niente.", fontSize = 14.sp, color = Muted)
+                        ui.log.forEach { Text(it, fontSize = 13.sp) }
+                    }
+                    "HEALTH_CONNECT" -> HealthConnectSection()
+                    "STRAVA" -> StravaSection(ui)
+                    "INTERVALS" -> IntervalsSection()
+                    else -> CloudSection(Cloud.valueOf(page))
                 }
-                Button(onClick = { editing = SyncJob(untilDay = LocalDate.now().toEpochDay()) }) { Text("+ Nuova sincronizzazione") }
-
-                HealthConnectSection()
-                StravaSection(ui)
-                IntervalsSection()
-                Cloud.entries.forEach { CloudSection(it) }
-                LogSection(ui.log)
-                Spacer(Modifier.height(24.dp))
             }
         }
 
@@ -413,7 +473,59 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun AppBar() = TopAppBar(title = { Text("Sync-Health") })
+    private fun TopBar(title: String, onBack: (() -> Unit)?, actions: @Composable RowScope.() -> Unit) {
+        Column {
+            TopAppBar(
+                title = { Text(title, fontWeight = FontWeight.Medium) },
+                navigationIcon = {
+                    if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Indietro") }
+                },
+                actions = actions,
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White),
+            )
+            HorizontalDivider(color = Line)
+        }
+    }
+
+    private val SERVICES = listOf("HEALTH_CONNECT", "STRAVA", "INTERVALS") + Cloud.entries.map { it.name }
+
+    private fun serviceLabel(s: String) = when (s) {
+        "HEALTH_CONNECT" -> "Health Connect"
+        "STRAVA" -> "Strava"
+        "INTERVALS" -> "Intervals.icu"
+        else -> Cloud.valueOf(s).label
+    }
+
+    private fun serviceStatus(s: String, ui: Ui): String = when (s) {
+        "HEALTH_CONNECT" -> when (hcStatus) {
+            HealthConnectClient.SDK_AVAILABLE -> {
+                val all = HcPermissions.all(this)
+                val ok = all.count { it in granted }
+                if (ok == all.size) "Collegato" else "Permessi: $ok di ${all.size}"
+            }
+            HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> "Da installare"
+            else -> "Non disponibile su questo telefono"
+        }
+        "STRAVA" -> if (ui.connected) "Collegato" + (ui.athlete?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "") else "Non collegato"
+        "INTERVALS" -> if (prefs.intervalsKey != null) "Collegato" else "Non collegato"
+        else -> if (CloudAuth(prefs, Cloud.valueOf(s)).connected) "Collegato" else "Non collegato"
+    }
+
+    @Composable
+    private fun ListRow(title: String, subtitle: String?, onClick: () -> Unit) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 16.sp)
+                subtitle?.let {
+                    Text(it, fontSize = 13.sp, color = if (it.startsWith("Collegato")) MaterialTheme.colorScheme.primary else Muted)
+                }
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted)
+        }
+    }
 
     @Composable
     private fun HealthConnectSection() {
@@ -623,27 +735,34 @@ class MainActivity : ComponentActivity() {
         val testing = testingJob == job.id
         val idle = !running && !scheduled && testingJob == null
         val missing = JobRunner.requirement(this, prefs, job, granted)
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(job.title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(describe(job), fontSize = 13.sp)
-                Text(
-                    j.done.entries.joinToString(" · ") { "${Apps.label(it.key)}: ${it.value}" } +
-                        " · Saltati: ${j.skipped}" + if (j.remaining >= 0) " · Da esaminare: ${j.remaining}" else "",
-                    fontSize = 13.sp,
-                )
-                val status = when {
-                    testing -> "Prova in corso…"
-                    running -> "Sincronizzazione in corso…"
-                    scheduled && j.nextRunAt > System.currentTimeMillis() ->
-                        "In pausa: riprende da sola ${fmtWhen(j.nextRunAt)}, anche ad app chiusa."
-                    scheduled -> "In attesa (parte appena c'è internet)…"
-                    else -> null
-                }
-                status?.let { Text(it, fontWeight = FontWeight.Medium, fontSize = 14.sp) }
-                if (testing || running) LinearProgressIndicator(Modifier.fillMaxWidth())
-                missing?.let { Text("Per partire: $it", color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        var open by remember { mutableStateOf(false) }
+        Column(
+            Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(job.title, fontWeight = FontWeight.Medium, fontSize = 16.sp)
+            val status = when {
+                testing -> "Prova in corso…"
+                running -> "Sincronizzazione in corso…"
+                scheduled && j.nextRunAt > System.currentTimeMillis() ->
+                    "In pausa: riprende da sola ${fmtWhen(j.nextRunAt)}, anche ad app chiusa."
+                scheduled -> "In attesa (parte appena c'è internet)…"
+                missing != null -> "Per partire: $missing"
+                else -> j.done.entries.joinToString(" · ") { "${Apps.label(it.key)}: ${it.value}" } +
+                    if (j.remaining > 0) " · da esaminare: ${j.remaining}" else ""
+            }
+            Text(
+                status, fontSize = 13.sp,
+                color = when {
+                    missing != null && !running && !scheduled && !testing -> MaterialTheme.colorScheme.error
+                    testing || running -> MaterialTheme.colorScheme.primary
+                    else -> Muted
+                },
+            )
+            if (testing || running) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
+            if (open) {
+                Text(describe(job) + " · saltati: ${j.skipped}", fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                     OutlinedButton(enabled = idle && missing == null, onClick = { runTest(job) }) { Text("Prova con 3") }
                     Button(enabled = idle && missing == null, onClick = {
                         prefs.appendLog("[${job.title}] Avviata")
@@ -908,13 +1027,16 @@ class MainActivity : ComponentActivity() {
         ) { DatePicker(state = state) }
     }
 
+    /** Contenuto di una pagina di servizio: il titolo è già nella barra in alto. */
+    @Suppress("UNUSED_PARAMETER")
     @Composable
     private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                content()
-            }
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            content()
         }
     }
 }
+
+/** Grigio dei testi secondari e delle linee di separazione. */
+private val Muted = Color(0xFF6B7280)
+private val Line = Color(0xFFE5E7EB)
