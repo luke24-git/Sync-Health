@@ -1,3 +1,5 @@
+<p align="center"><img src="grafica/icona.svg" width="120" alt="Icona di Sync-Train: un omino che corre"></p>
+
 # Sync-Train
 
 **Porta dentro Samsung Health gli allenamenti del tuo orologio, anche quelli di anni fa.**
