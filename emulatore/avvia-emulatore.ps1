@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
 Avvia un emulatore Android con Sync-Train installata e i file di esempio pronti da importare.
 
@@ -44,7 +44,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$Repo = 'luke24-git/Sync-Health'
+$Repo = 'luke24-git/Sync-Train'
 $NomeAvd = 'Sync-Train'
 $Porta = 5580
 $Seriale = "emulator-$Porta"

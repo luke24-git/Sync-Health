@@ -1,8 +1,11 @@
 # Sync-Train
 
-App Android gratuita che porta in **Samsung Health** gli allenamenti di **Zepp** (orologi
-Amazfit) o di altri orologi, anche se Zepp lo usi sull'iPhone. Non servono account, abbonamenti né
-l'app Salute.
+**Porta dentro Samsung Health gli allenamenti del tuo orologio, anche quelli di anni fa.**
+
+Metti sul telefono Android i file dei tuoi allenamenti (.fit, .gpx o .tcx): Sync-Train li passa a
+Samsung Health, con durata, distanza, battito e percorso GPS. È gratis e non servono account né
+abbonamenti. Se hai un orologio **Zepp/Amazfit**, la guida qui sotto spiega passo passo come avere
+quei file, anche se l'app Zepp la usi sull'iPhone.
 
 - [Guida completa da zero: dall'orologio Zepp a Samsung Health](#guida-completa-da-zero-dallorologio-zepp-a-samsung-health)
 - [Come funziona l'app](#come-funziona-lapp)
@@ -100,11 +103,11 @@ Chiudi e riapri PowerShell, poi controlla e scarica la repo sul Desktop:
 ```powershell
 node --version
 cd "$HOME\Desktop"
-git clone https://github.com/luke24-git/Sync-Health.git
+git clone https://github.com/luke24-git/Sync-Train.git
 ```
 
 `node --version` deve dire `v24` o più. Senza Git: dalla pagina della repo premi **Code →
-Download ZIP** ed estrai lo zip sul Desktop (la cartella si chiamerà `Sync-Health-main`: usa quel
+Download ZIP** ed estrai lo zip sul Desktop (la cartella si chiamerà `Sync-Train-main`: usa quel
 nome nei comandi sotto).
 
 ### 5. Crea i file .fit degli allenamenti
@@ -120,7 +123,7 @@ cartella:
 In PowerShell (cambia `3.4.0` con la tua versione di ZeppBridge):
 
 ```powershell
-cd "$HOME\Desktop\Sync-Health"
+cd "$HOME\Desktop\Sync-Train"
 node strumenti\zeppbridge\esporta-da-zeppbridge.mjs "$HOME\Desktop\ZeppBridge-3.4.0-Windows-Portable\data" "$HOME\Desktop\Allenamenti Zepp"
 ```
 
@@ -151,7 +154,7 @@ Download intera.
 
 ### 7. Installa Sync-Train sul telefono
 
-Dal telefono apri l'[ultima release di Sync-Train](https://github.com/luke24-git/Sync-Health/releases/latest),
+Dal telefono apri l'[ultima release di Sync-Train](https://github.com/luke24-git/Sync-Train/releases/latest),
 scarica **Sync-Train.apk** e aprilo. Android chiede di consentire l'installazione da quella fonte:
 consenti e installa.
 

@@ -3,7 +3,7 @@
 # Lascia vuote le righe dei servizi che non usi: per quelli l'utente inserisce le sue chiavi.
 #
 # Strava: https://www.strava.com/settings/api  (Authorization Callback Domain: localhost)
-# Oura, Polar, Withings: redirect URI https://luke24-git.github.io/Sync-Health/oauth/
+# Oura, Polar, Withings: redirect URI https://luke24-git.github.io/Sync-Train/oauth/
 
 strava.client_id=
 strava.client_secret=

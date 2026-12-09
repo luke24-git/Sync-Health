@@ -62,7 +62,7 @@ enum class Cloud(
 
     companion object {
         /** Pagina di passaggio: va indicata così, identica, come redirect/callback nell'app sviluppatore. */
-        const val REDIRECT_URI = "https://luke24-git.github.io/Sync-Health/oauth/"
+        const val REDIRECT_URI = "https://luke24-git.github.io/Sync-Train/oauth/"
 
         fun of(kind: Kind) = entries.first { it.kind == kind }
     }
