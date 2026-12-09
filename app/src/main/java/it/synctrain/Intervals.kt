@@ -1,4 +1,4 @@
-package it.pontesalute
+package it.synctrain
 
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
@@ -108,7 +108,7 @@ class IntervalsApi(private val key: String) {
             c.readTimeout = 60_000
             val auth = Base64.encodeToString("API_KEY:$key".toByteArray(), Base64.NO_WRAP)
             c.setRequestProperty("Authorization", "Basic $auth")
-            c.setRequestProperty("User-Agent", "Sync-Health (Android)")
+            c.setRequestProperty("User-Agent", "Sync-Train (Android)")
             c.setRequestProperty("Accept", "application/json, */*")
             if (body != null) {
                 c.doOutput = true

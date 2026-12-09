@@ -14,15 +14,15 @@ val chiavi = Properties().apply {
 fun chiave(nome: String) = "\"" + chiavi.getProperty(nome, "").trim().replace("\\", "").replace("\"", "") + "\""
 
 android {
-    namespace = "it.pontesalute"
+    namespace = "it.synctrain"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "it.pontesalute"
+        applicationId = "it.synctrain"
         minSdk = 28
         targetSdk = 36
-        versionCode = 22
-        versionName = "3.10"
+        versionCode = 23
+        versionName = "4.0"
         for (s in listOf("STRAVA", "OURA", "POLAR", "WITHINGS")) {
             buildConfigField("String", "${s}_ID", chiave("${s.lowercase()}.client_id"))
             buildConfigField("String", "${s}_SECRET", chiave("${s.lowercase()}.client_secret"))

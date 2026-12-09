@@ -1,4 +1,4 @@
-package it.pontesalute
+package it.synctrain
 
 import android.net.Uri
 import android.util.Base64
@@ -135,7 +135,7 @@ class CloudAuth(private val prefs: Prefs, val cloud: Cloud) {
                 try {
                     Http.text(
                         "POST", "https://www.polaraccesslink.com/v3/users",
-                        JSONObject().put("member-id", "sync-health-${t.optLong("x_user_id")}").toString().toByteArray(),
+                        JSONObject().put("member-id", "sync-train-${t.optLong("x_user_id")}").toString().toByteArray(),
                         "application/json", bearer = token,
                     )
                 } catch (e: CloudException) {
@@ -203,7 +203,7 @@ object Http {
             c.requestMethod = method
             c.connectTimeout = 20_000
             c.readTimeout = 60_000
-            c.setRequestProperty("User-Agent", "Sync-Health/3.5 (Android)")
+            c.setRequestProperty("User-Agent", "Sync-Train/3.5 (Android)")
             c.setRequestProperty("Accept", accept)
             bearer?.let { c.setRequestProperty("Authorization", "Bearer $it") }
             basic?.let { c.setRequestProperty("Authorization", "Basic " + Base64.encodeToString(it.toByteArray(), Base64.NO_WRAP)) }

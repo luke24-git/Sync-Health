@@ -1,4 +1,4 @@
-package it.pontesalute
+package it.synctrain
 
 import java.time.Instant
 import java.time.LocalDate

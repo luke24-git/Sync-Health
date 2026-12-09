@@ -1,4 +1,4 @@
-package it.pontesalute
+package it.synctrain
 
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +27,7 @@ data class ActivitySummary(val id: Long, val name: String, val start: Instant)
 class StravaApi(private val prefs: Prefs) {
 
     companion object {
-        const val REDIRECT_URI = "pontesalute://localhost"
+        const val REDIRECT_URI = "synctrain://localhost"
         private const val BASE = "https://www.strava.com/api/v3"
         private const val PAGE_SIZE = 200
 

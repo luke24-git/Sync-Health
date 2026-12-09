@@ -1,4 +1,4 @@
-package it.pontesalute
+package it.synctrain
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,7 +16,7 @@ class PrivacyActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 Text(
-                    "Sync-Health copia i tuoi dati di salute e sport tra le app che scegli tu. Legge da Health Connect " +
+                    "Sync-Train copia i tuoi dati di salute e sport tra le app che scegli tu. Legge da Health Connect " +
                         "i dati delle app che usi come sorgente e scrive in Health Connect quelli che arrivano da Strava o " +
                         "da file, così Samsung Health e le altre app collegate li vedono. Tratta solo i dati che scegli: " +
                         "allenamenti (sport, durata, distanza, calorie, dislivello, battito, percorso GPS), " +

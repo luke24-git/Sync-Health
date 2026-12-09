@@ -1,12 +1,12 @@
 ﻿<#
 .SYNOPSIS
-Avvia un emulatore Android con Sync-Health installata e i file di esempio pronti da importare.
+Avvia un emulatore Android con Sync-Train installata e i file di esempio pronti da importare.
 
 .DESCRIPTION
 Se sul PC c'è già l'Android SDK (per esempio con Android Studio) lo usa; altrimenti al primo
 avvio scarica quello che manca: platform-tools, l'emulatore e un'immagine di Android 15.
-Poi crea il telefono virtuale "Sync-Health", lo avvia, installa l'app e copia i file di
-esempio nella cartella Download/sync-health-esempi del telefono virtuale.
+Poi crea il telefono virtuale "Sync-Train", lo avvia, installa l'app e copia i file di
+esempio nella cartella Download/sync-train-esempi del telefono virtuale.
 Le volte successive riusa tutto e parte molto più in fretta.
 
 .PARAMETER Apk
@@ -45,11 +45,11 @@ $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $Repo = 'luke24-git/Sync-Health'
-$NomeAvd = 'Sync-Health'
+$NomeAvd = 'Sync-Train'
 $Porta = 5580
 $Seriale = "emulator-$Porta"
-$Pacchetto = 'it.pontesalute'
-$CartellaEsempi = '/sdcard/Download/sync-health-esempi'
+$Pacchetto = 'it.synctrain'
+$CartellaEsempi = '/sdcard/Download/sync-train-esempi'
 $Radice = Split-Path -Parent $PSScriptRoot
 $RepositoryAndroid = 'https://dl.google.com/android/repository'
 $ImmagineDaScaricare = 'system-images;android-35;google_apis;x86_64'
@@ -258,7 +258,7 @@ function New-Avd($Immagine, [string]$CartellaAvd) {
     if ($Immagine.PlayStore) { $playStore = 'yes' }
     $config = @(
         'avd.ini.encoding=UTF-8',
-        'avd.ini.displayname=Sync-Health',
+        'avd.ini.displayname=Sync-Train',
         "AvdId=$NomeAvd",
         'abi.type=x86_64',
         'hw.cpu.arch=x86_64',
@@ -351,8 +351,8 @@ function Get-Apk {
         Write-Nota 'Uso l''APK compilato in questa cartella (app\build\outputs\apk\debug).'
         return $compilato
     }
-    $dest = Join-Path $PSScriptRoot 'Sync-Health.apk'
-    $url = "https://github.com/$Repo/releases/latest/download/Sync-Health.apk"
+    $dest = Join-Path $PSScriptRoot 'Sync-Train.apk'
+    $url = "https://github.com/$Repo/releases/latest/download/Sync-Train.apk"
     Write-Nota "Scarico l'ultima versione da $url"
     $argomenti = @('-L', '--fail', '--retry', '3', '--progress-bar', '-o', $dest)
     # Se c'è già, lo riscarica solo se su GitHub ce n'è uno più recente
@@ -370,7 +370,7 @@ function Get-Apk {
 
 # ---------------------------------------------------------------------------------------------
 
-Write-Host 'Sync-Health - emulatore Android' -ForegroundColor Green
+Write-Host 'Sync-Train - emulatore Android' -ForegroundColor Green
 
 if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64') {
     Stop-Script 'questo script funziona su Windows a 64 bit con processore Intel o AMD.'
@@ -384,8 +384,8 @@ $DirAvd = Join-Path $CartellaAvd "$NomeAvd.avd"
 $IniAvd = Join-Path $CartellaAvd "$NomeAvd.ini"
 # Un registro nuovo a ogni avvio (un emulatore che si sta chiudendo può tenere occupato il vecchio);
 # si tengono solo gli ultimi tre
-$Registro = Join-Path $env:TEMP ('sync-health-emulatore-{0:yyyyMMdd-HHmmss}.log' -f (Get-Date))
-Get-ChildItem -Path $env:TEMP -Filter 'sync-health-emulatore*.log' -ErrorAction SilentlyContinue |
+$Registro = Join-Path $env:TEMP ('sync-train-emulatore-{0:yyyyMMdd-HHmmss}.log' -f (Get-Date))
+Get-ChildItem -Path $env:TEMP -Filter 'sync-train-emulatore*.log' -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending | Select-Object -Skip 3 |
     Remove-Item -Force -ErrorAction SilentlyContinue
 Write-Passo "Android SDK: $SdkDir"
@@ -492,7 +492,7 @@ if (Wait-StatoStabile) {
 }
 Invoke-Adb shell input keyevent 82 | Out-Null
 
-Write-Passo 'Installo Sync-Health'
+Write-Passo 'Installo Sync-Train'
 $percorsoApk = Get-Apk
 $esito = Invoke-Adb install -r $percorsoApk
 if ($esito -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE') {
@@ -515,10 +515,10 @@ Write-Nota "$copiati file copiati."
 Invoke-Adb shell am start -n "$Pacchetto/.MainActivity" | Out-Null
 
 Write-Host ''
-Write-Host 'Fatto! Sync-Health è aperta nell''emulatore. Per provarla con i file di esempio:' -ForegroundColor Green
+Write-Host 'Fatto! Sync-Train è aperta nell''emulatore. Per provarla con i file di esempio:' -ForegroundColor Green
 Write-Host '  1. Premi "Concedi permessi" e consenti tutto (anche dati passati e in background).'
 Write-Host '  2. Premi "+ Nuova sincronizzazione" e scegli File, poi Scegli: apri Download >'
-Write-Host '     sync-health-esempi, premi "Usa questa cartella" (Use this folder) e consenti (Allow).'
+Write-Host '     sync-train-esempi, premi "Usa questa cartella" (Use this folder) e consenti (Allow).'
 Write-Host '  3. In "Dove scrivere" scegli "Samsung Health e Health Connect", in "Cosa sincronizzare"'
 Write-Host '     premi Tutto, poi Salva e Sincronizza. Il registro mostra cosa è stato copiato.'
 Write-Host ''

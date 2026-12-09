@@ -1,4 +1,4 @@
-package it.pontesalute
+package it.synctrain
 
 import org.junit.Test
 import java.io.File

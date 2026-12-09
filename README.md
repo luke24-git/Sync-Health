@@ -1,4 +1,4 @@
-# Sync-Health
+# Sync-Train
 
 App Android gratuita che porta in **Samsung Health** gli allenamenti di **Zepp** (orologi
 Amazfit) o di altri orologi, anche se Zepp lo usi sull'iPhone. Non servono account, abbonamenti né
@@ -17,7 +17,7 @@ battito e percorso GPS, dentro Samsung Health. Il percorso è:
 
 ```
 orologio → app Zepp → (internet) → ZeppBridge sul PC → file .fit
-        → telefono Android → Sync-Health → Health Connect → Samsung Health
+        → telefono Android → Sync-Train → Health Connect → Samsung Health
 ```
 
 ### Cosa serve
@@ -100,7 +100,7 @@ cartella:
 - un file **`.fit`** per ogni allenamento, con battito, percorso GPS, cadenza e dislivello se
   l'orologio li ha registrati;
 - **`riepilogo_allenamenti.csv`**: una riga per allenamento, da aprire con Excel (serve solo a te,
-  Sync-Health non lo usa).
+  Sync-Train non lo usa).
 
 In PowerShell (cambia `3.4.0` con la tua versione di ZeppBridge):
 
@@ -130,15 +130,15 @@ annotala, serve al [punto 9](#9-fai-leggere-a-samsung-health-anche-gli-allenamen
 Va messa **dentro** Download (non sciolta in Download): Android non lascia scegliere la cartella
 Download intera.
 
-### 7. Installa Sync-Health sul telefono
+### 7. Installa Sync-Train sul telefono
 
-Dal telefono apri l'[ultima release di Sync-Health](https://github.com/luke24-git/Sync-Health/releases/latest),
-scarica **Sync-Health.apk** e aprilo. Android chiede di consentire l'installazione da quella fonte:
+Dal telefono apri l'[ultima release di Sync-Train](https://github.com/luke24-git/Sync-Health/releases/latest),
+scarica **Sync-Train.apk** e aprilo. Android chiede di consentire l'installazione da quella fonte:
 consenti e installa.
 
-### 8. Copia gli allenamenti con Sync-Health
+### 8. Copia gli allenamenti con Sync-Train
 
-Apri Sync-Health e segui i tre riquadri (dettagli in [Come si usa l'app](#come-si-usa-lapp)):
+Apri Sync-Train e segui i tre riquadri (dettagli in [Come si usa l'app](#come-si-usa-lapp)):
 
 1. **Consenti l'accesso** → **Consenti** → attiva **Consenti tutto** → **Consenti**.
 2. **Collega Samsung Health** → **Apri l'impostazione** → nella pagina di Samsung Health attiva
@@ -153,7 +153,7 @@ Health Connect lascia leggere a Samsung Health solo i dati dell'ultimo mese circ
 punto in Samsung Health compaiono solo gli allenamenti recenti. Segui
 [il trucco della data](#samsung-health-vede-solo-lultimo-mese-il-trucco-della-data) usando la
 **data del primo allenamento** che ha scritto lo script al punto 5. Alla fine ricopia con
-Sync-Health come al punto 8.
+Sync-Train come al punto 8.
 
 ### 10. Controlla in Samsung Health
 
@@ -183,7 +183,7 @@ qualche minuto e riprova.
 
 ## Come funziona l'app
 
-Sync-Health legge i tuoi file di allenamento sul telefono Android e li scrive in **Health
+Sync-Train legge i tuoi file di allenamento sul telefono Android e li scrive in **Health
 Connect**, da cui Samsung Health li prende. Legge:
 
 - **file di singoli allenamenti**: **.fit**, **.gpx**, **.tcx** (anche compressi **.gz**). Hanno
@@ -203,10 +203,10 @@ Serve Android 9 o successivo. Fino ad Android 13 serve anche l'app Health Connec
 
 L'app ha tre riquadri; il numero diventa una ✓ verde quando il riquadro è fatto.
 
-1. **Consenti l'accesso**: premi **Consenti** e consenti tutto. Così Sync-Health può scrivere in
+1. **Consenti l'accesso**: premi **Consenti** e consenti tutto. Così Sync-Train può scrivere in
    Health Connect.
 2. **Collega Samsung Health**: premi **Apri l'impostazione**. Si apre Health Connect sulla pagina
-   di **Samsung Health** (in alto c'è il suo logo, non quello di Sync-Health): attiva **Consenti
+   di **Samsung Health** (in alto c'è il suo logo, non quello di Sync-Train): attiva **Consenti
    tutto**. Tra i dati che può leggere deve essere acceso almeno **Esercizio fisico**.
 3. **Copia i file**: premi **Cartella** e scegli la cartella con i file (non la cartella Download
    intera: una sua sottocartella), oppure **File** per sceglierne alcuni o lo zip di Zepp. L'app
@@ -241,13 +241,13 @@ Health Connect toglie poi 30 giorni, quindi quel giorno è già coperto.
    scrive nulla mentre la data è sbagliata.
 2. Impostazioni → **Gestione generale → Data e ora**: spegni **Data e ora automatiche** e imposta
    come data quella del **primo allenamento**.
-3. In Sync-Health premi **Apri l'impostazione** (o apri Health Connect → **Samsung Health**):
+3. In Sync-Train premi **Apri l'impostazione** (o apri Health Connect → **Samsung Health**):
    **spegni "Consenti tutto"**; se chiede di eliminare anche i dati rispondi **no**. Poi
    **riaccendi "Consenti tutto"**.
 4. Torna in **Data e ora** e riaccendi **Data e ora automatiche**.
 5. In fondo alla pagina di Samsung Health in Health Connect ora c'è una data di un mese prima di
    quella che hai impostato, e resta anche con la data giusta.
-6. In Sync-Health scegli di nuovo la cartella e premi **Copia in Samsung Health**: gli allenamenti
+6. In Sync-Train scegli di nuovo la cartella e premi **Copia in Samsung Health**: gli allenamenti
    vengono riscritti, così Samsung Health li legge come nuovi. Poi apri Samsung Health.
 
 Mentre la data è sbagliata alcune app (banca, notifiche) possono lamentarsi: tornano a posto appena
@@ -293,7 +293,7 @@ comunque toccati a mano sul telefono, perché Health Connect non accetta tocchi 
    adb shell date
    ```
 
-7. Ricopia con Sync-Health (punto 6 sopra) e apri Samsung Health.
+7. Ricopia con Sync-Train (punto 6 sopra) e apri Samsung Health.
 
 Provato a dicembre 2026 su un Galaxy A54 con Samsung Health 7.1.4: prima Samsung Health mostrava
 solo gli allenamenti dell'ultimo mese; dopo il trucco ha mostrato tutti i 199 allenamenti di tre
@@ -306,15 +306,15 @@ anni, con lo stesso numero di sessioni per anno dei file.
 - Gli allenamenti nuovi non arrivano da soli: ricopia i file nuovi (o tutta la cartella, i già
   copiati non vengono doppiati).
 - Il riquadro 2 risulta a posto quando Samsung Health ha scritto qualcosa in Health Connect: è il
-  modo con cui Sync-Health capisce che è collegato.
+  modo con cui Sync-Train capisce che è collegato.
 - Lo script di esportazione legge il database di ZeppBridge: se una versione futura di ZeppBridge
   lo cambia, va aggiornato lo script.
-- Il formato dello zip di Zepp non è documentato: Sync-Health riconosce le colonne dalle
+- Il formato dello zip di Zepp non è documentato: Sync-Train riconosce le colonne dalle
   intestazioni. Se Zepp lo cambia, va aggiornata l'app.
 
 ## Togliere quello che è stato copiato
 
-Apri Health Connect → **Autorizzazioni app** → **Sync-Health** → **Visualizza dati app** ed
+Apri Health Connect → **Autorizzazioni app** → **Sync-Train** → **Visualizza dati app** ed
 elimina i dati. Poi controlla Samsung Health; se sono rimasti lì, cancellali da Samsung Health.
 
 ## Compilare l'app

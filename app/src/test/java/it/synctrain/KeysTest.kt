@@ -1,4 +1,4 @@
-package it.pontesalute
+package it.synctrain
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -1,4 +1,4 @@
-package it.pontesalute
+package it.synctrain
 
 import android.content.Context
 import org.json.JSONArray

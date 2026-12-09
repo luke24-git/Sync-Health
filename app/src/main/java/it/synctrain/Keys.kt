@@ -1,4 +1,4 @@
-package it.pontesalute
+package it.synctrain
 
 /** Riconoscimento delle chiavi copiate dal browser (Client ID, Client Secret, chiave API). */
 object Keys {

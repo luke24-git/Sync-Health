@@ -1,7 +1,7 @@
 // Esporta gli allenamenti dal database di ZeppBridge (https://github.com/lingcang728/ZeppBridge):
 //  - un file .fit per ogni allenamento (con battito, percorso GPS, cadenza e dislivello se ci sono)
 //  - riepilogo_allenamenti.csv (una riga per allenamento, separatore ;)
-// I file .fit si importano in Samsung Health con l'app Sync-Health.
+// I file .fit si importano in Samsung Health con l'app Sync-Train.
 //
 // Uso (serve Node.js 24 o successivo; provato con la 24.15):
 //   node esporta-da-zeppbridge.mjs <cartella data di ZeppBridge> <cartella di uscita> [--fino AAAA-MM-GG]

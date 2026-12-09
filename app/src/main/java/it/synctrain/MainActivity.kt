@@ -1,4 +1,4 @@
-package it.pontesalute
+package it.synctrain
 
 import android.content.Intent
 import android.net.Uri
@@ -54,7 +54,7 @@ private val DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 /**
  * Una sola cosa: gli allenamenti di Zepp per iPhone in Samsung Health.
  *
- * Zepp su iPhone scrive in Salute di Apple; Salute esporta tutto in un file .zip. Sync-Health legge
+ * Zepp su iPhone scrive in Salute di Apple; Salute esporta tutto in un file .zip. Sync-Train legge
  * quel file e scrive gli allenamenti in Health Connect, da cui Samsung Health li prende.
  */
 class MainActivity : ComponentActivity() {
@@ -381,14 +381,14 @@ class MainActivity : ComponentActivity() {
                             val richness = (if (w.route.size >= 2) 2 else 0) + (if (w.heartRate.isNotEmpty()) 1 else 0)
                             when {
                                 old == null -> { writer.write(w); written++ }
-                                // Già copiato da Sync-Health con meno dati (per esempio dallo zip di Zepp): si sostituisce
+                                // Già copiato da Sync-Train con meno dati (per esempio dallo zip di Zepp): si sostituisce
                                 reader.isMine(old) && richness > reader.richness(old) -> {
                                     writer.deleteOwn(old); writer.write(w); replaced++
                                 }
                                 !reader.isMine(old) && copyAnyway -> { writer.write(w); written++ }
                                 else -> {
                                     skipped++
-                                    skippedFrom += if (reader.isMine(old)) "Sync-Health" else Apps.name(old.metadata.dataOrigin.packageName)
+                                    skippedFrom += if (reader.isMine(old)) "Sync-Train" else Apps.name(old.metadata.dataOrigin.packageName)
                                     if (!reader.isMine(old)) skippedOther = true
                                 }
                             }
@@ -445,17 +445,17 @@ class MainActivity : ComponentActivity() {
                 Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text("Sync-Health", fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+                Text("Sync-Train", fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
                 Text("Porta i tuoi allenamenti in Samsung Health.", fontSize = 15.sp, color = Muted)
                 Spacer(Modifier.height(4.dp))
 
-                // 1. Sync-Health può scrivere in Health Connect
+                // 1. Sync-Train può scrivere in Health Connect
                 val ready = hcOk && permissionsOk
                 Step("1", "Consenti l'accesso", ready, if (ready) null else when {
                     hcStatus == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED ->
                         "Serve l'app Health Connect di Google: è lì che Samsung Health prende i dati."
                     !hcOk -> "Questo telefono non supporta Health Connect."
-                    else -> "Permetti a Sync-Health di salvare i dati in Health Connect."
+                    else -> "Permetti a Sync-Train di salvare i dati in Health Connect."
                 }) {
                     if (hcStatus == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED) {
                         Button(onClick = ::installHealthConnect) { Text("Installa Health Connect") }
@@ -467,7 +467,7 @@ class MainActivity : ComponentActivity() {
                 // 2. Samsung Health legge da Health Connect
                 Step("2", "Collega Samsung Health", samsung, if (samsung) null else
                     "Premi il pulsante: si apre Health Connect sulla pagina di Samsung Health (in alto c'è il suo " +
-                        "logo, non quello di Sync-Health). Attiva «Consenti tutto»: tra i dati che può leggere " +
+                        "logo, non quello di Sync-Train). Attiva «Consenti tutto»: tra i dati che può leggere " +
                         "deve essere acceso almeno Esercizio fisico.") {
                     if (!samsung) Button(onClick = ::openSamsungPermissions, enabled = hcOk) { Text("Apri l'impostazione") }
                 }

@@ -1,4 +1,4 @@
-package it.pontesalute
+package it.synctrain
 
 import android.util.Xml
 import org.xmlpull.v1.XmlPullParser

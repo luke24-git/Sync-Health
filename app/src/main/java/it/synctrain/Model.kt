@@ -1,4 +1,4 @@
-package it.pontesalute
+package it.synctrain
 
 import androidx.health.connect.client.records.ExerciseSessionRecord.Companion as E
 import org.json.JSONArray

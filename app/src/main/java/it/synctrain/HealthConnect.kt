@@ -1,4 +1,4 @@
-package it.pontesalute
+package it.synctrain
 
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
@@ -219,7 +219,7 @@ class HealthConnectWriter(context: Context) {
         client.insertRecords(records)
     }
 
-    /** Toglie un allenamento scritto da Sync-Health, con distanza, calorie, dislivello e battito. */
+    /** Toglie un allenamento scritto da Sync-Train, con distanza, calorie, dislivello e battito. */
     suspend fun deleteOwn(session: ExerciseSessionRecord) {
         val sessionId = session.metadata.clientRecordId
         val key = sessionId?.removeSuffix("-session")

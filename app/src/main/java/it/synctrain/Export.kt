@@ -1,4 +1,4 @@
-package it.pontesalute
+package it.synctrain
 
 import java.io.ByteArrayOutputStream
 import java.time.format.DateTimeFormatter
@@ -60,7 +60,7 @@ object Gpx {
         val iso = DateTimeFormatter.ISO_INSTANT
         val sb = StringBuilder()
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
-        sb.append("<gpx version=\"1.1\" creator=\"Sync-Health\" xmlns=\"http://www.topografix.com/GPX/1/1\" ")
+        sb.append("<gpx version=\"1.1\" creator=\"Sync-Train\" xmlns=\"http://www.topografix.com/GPX/1/1\" ")
         sb.append("xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\">\n")
         sb.append("<metadata><time>${iso.format(w.start)}</time></metadata>\n")
         sb.append("<trk><name>${escape(w.name)}</name>")
