@@ -21,8 +21,8 @@ android {
         applicationId = "it.synctrain"
         minSdk = 28
         targetSdk = 36
-        versionCode = 25
-        versionName = "4.2"
+        versionCode = 26
+        versionName = "1.0"
         for (s in listOf("STRAVA", "OURA", "POLAR", "WITHINGS")) {
             buildConfigField("String", "${s}_ID", chiave("${s.lowercase()}.client_id"))
             buildConfigField("String", "${s}_SECRET", chiave("${s.lowercase()}.client_secret"))
