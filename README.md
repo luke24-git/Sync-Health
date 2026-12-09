@@ -2,12 +2,12 @@
 
 # Sync-Train
 
-**Porta dentro Samsung Health gli allenamenti del tuo orologio, anche quelli di anni fa.**
+**Importa in Samsung Health gli allenamenti fatti con gli orologi Zepp/Amazfit, anche quelli di anni fa.**
 
 Metti sul telefono Android i file dei tuoi allenamenti (.fit, .gpx o .tcx): Sync-Train li passa a
 Samsung Health, con durata, distanza, battito e percorso GPS. È gratis e non servono account né
-abbonamenti. Se hai un orologio **Zepp/Amazfit**, la guida qui sotto spiega passo passo come avere
-quei file, anche se l'app Zepp la usi sull'iPhone.
+abbonamenti. La guida qui sotto spiega passo passo come avere quei file dal tuo account Zepp, anche
+se l'app Zepp la usi sull'iPhone.
 
 - [Guida completa da zero: dall'orologio Zepp a Samsung Health](#guida-completa-da-zero-dallorologio-zepp-a-samsung-health)
 - [Come funziona l'app](#come-funziona-lapp)
