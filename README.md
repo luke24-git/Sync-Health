@@ -337,6 +337,9 @@ Sync-Health. Il problema è di Samsung Health, e il trucco della data non lo ris
   Health Connect aggiungono **tempo di attività** e **calorie** alla giornata, ma **0 passi**.
   Provato: il giorno di una corsa importata Samsung Health mostra "0 passi, Tempo di attività 28
   minuti, 417 Calorie da attività". In più si avrebbe un finto allenamento per ogni giorno.
+- Nelle impostazioni di Samsung Health non c'è un'altra fonte di passi: **Applicazioni e servizi
+  connessi → Servizi** offre solo Strava (esercizio) e Technogym (account), **App** è vuoto e
+  **Connessione Salute** usa i permessi di Health Connect, che per i passi sono solo in scrittura.
 
 Quindi in Samsung Health arrivano gli **allenamenti** (con durata, distanza, calorie, battito e
 percorso), ma non i passi giornalieri dell'orologio Zepp. I passi restano in Health Connect, dove li
