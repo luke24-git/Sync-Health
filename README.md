@@ -160,6 +160,11 @@ Dal telefono apri l'[ultima release di Sync-Train](https://github.com/luke24-git
 scarica **Sync-Train.apk** e aprilo. Android chiede di consentire l'installazione da quella fonte:
 consenti e installa.
 
+Se Android dice **App non installata**, il file si è scaricato male (succede se lo scarichi
+mentre la release viene aggiornata). Cancellalo da Download con l'app **File**, aspetta qualche
+minuto e scaricalo di nuovo. Se hai già Sync-Train non disinstallarla: la nuova versione si
+installa sopra.
+
 ### 8. Copia gli allenamenti con Sync-Train
 
 Apri Sync-Train e segui i tre riquadri (dettagli in [Come si usa l'app](#come-si-usa-lapp)):
@@ -213,6 +218,8 @@ qualche minuto e riprova.
   puoi rimetterla su **Solo ricarica smartphone**.
 - **Non disinstallare Sync-Train**: tienila sul telefono anche dopo aver finito. Gli allenamenti
   copiati sono suoi in Health Connect, e serve per copiare quelli nuovi senza ridare i permessi.
+  Se l'hai disinstallata, gli allenamenti copiati restano in Health Connect:
+  reinstallala (punto 7), aprila e ridai i permessi dal riquadro 1.
 - La cartella `Allenamenti Zepp` sul telefono invece puoi cancellarla: Sync-Train legge i file solo
   mentre copia. Tieni la cartella sul PC come copia di sicurezza.
 - Per gli allenamenti nuovi: in ZeppBridge aggiorna i dati, rifai i punti 5, 6 e 8. Quelli già
