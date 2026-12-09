@@ -136,7 +136,7 @@ class HealthConnectSource(
 
 /**
  * File in una cartella (e nelle sue sottocartelle): GPX, TCX e FIT per gli allenamenti, CSV per gli
- * altri dati (il nome dice il tipo: passi_….csv, peso_….csv…).
+ * altri dati (il nome dice il tipo: peso_….csv, battito_….csv…).
  */
 class FileSource(private val context: Context, private val folder: Uri) : Source {
     override val stravaCost = 0

@@ -160,14 +160,13 @@ enum class Group(val label: String) {
 
 /**
  * Forma delle misure di un tipo: un istante con un valore (peso, battito…), un intervallo con un
- * valore (passi, acqua bevuta…), il sonno con le fasi, un pasto con calorie e macronutrienti.
+ * valore (distanza, acqua bevuta…), il sonno con le fasi, un pasto con calorie e macronutrienti.
  */
 enum class Shape { WORKOUT, INSTANT, INTERVAL, SLEEP, NUTRITION }
 
 /** Tipi di dati che si possono sincronizzare. [file] è il nome usato per i file CSV. */
 enum class DataType(val label: String, val file: String, val alias: String, val group: Group, val shape: Shape) {
     WORKOUTS("Allenamenti", "allenamenti", "workouts", Group.ACTIVITY, Shape.WORKOUT),
-    STEPS("Passi", "passi", "steps", Group.ACTIVITY, Shape.INTERVAL),
     DISTANCE("Distanza", "distanza", "distance", Group.ACTIVITY, Shape.INTERVAL),
     ACTIVE_CALORIES("Calorie attive", "calorie_attive", "active_calories", Group.ACTIVITY, Shape.INTERVAL),
     FLOORS("Piani saliti", "piani", "floors", Group.ACTIVITY, Shape.INTERVAL),
@@ -193,7 +192,7 @@ enum class DataType(val label: String, val file: String, val alias: String, val 
 
     companion object {
         /**
-         * Tipo di dati di un file CSV dal suo nome (es. "passi_2026-11.csv"). Vince il nome più lungo:
+         * Tipo di dati di un file CSV dal suo nome (es. "peso_2026-11.csv"). Vince il nome più lungo:
          * "battito_a_riposo_….csv" è battito a riposo, non battito.
          */
         fun fromFileName(name: String): DataType? {
@@ -232,7 +231,7 @@ data class Workout(
 data class RoutePoint(val t: Int, val lat: Double, val lng: Double, val alt: Double?)
 
 /**
- * Una misura: passi in un intervallo, un battito, un peso, una pressione (value = sistolica,
+ * Una misura: una distanza in un intervallo, un battito, un peso, una pressione (value = sistolica,
  * value2 = diastolica)… Per il sonno c'è una riga per la sessione ([stage] = [SESSION]) e una per fase.
  * Per un pasto: value = kcal, value2 = proteine, value3 = grassi, value4 = carboidrati (in grammi,
  * NaN se mancano), [stage] = tipo di pasto, [text] = nome.
@@ -295,9 +294,9 @@ object Apps {
      */
     val VIA_HEALTH_CONNECT = mapOf(
         STRAVA_APP to "allenamenti con GPS (durata, distanza, calorie)",
-        OURA_APP to "sonno, battito, passi, allenamenti…",
+        OURA_APP to "sonno, battito, allenamenti…",
         POLAR_APP to "allenamenti, battito, sonno…",
-        WITHINGS_APP to "peso, composizione corporea, pressione, passi…",
+        WITHINGS_APP to "peso, composizione corporea, pressione…",
     )
 
     private val names = mapOf(
@@ -365,7 +364,7 @@ data class SyncJob(
     val filter: WorkoutFilter = WorkoutFilter(),
     /** Formati dei file degli allenamenti (destinazione File). */
     val formats: Set<WorkoutFormat> = setOf(WorkoutFormat.TCX),
-    /** Tipi di dati letti da un'altra sorgente invece di [source] (es. il sonno da Oura, i passi da Samsung Health). */
+    /** Tipi di dati letti da un'altra sorgente invece di [source] (es. il sonno da Oura, il peso da Withings). */
     val typeSources: Map<DataType, AppRef> = emptyMap(),
     /** Dati storici: fin dove andare indietro (epoch day), null = nessuno storico oltre [fromDay]. */
     val historyFromDay: Long? = null,

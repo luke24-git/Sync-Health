@@ -19,7 +19,7 @@ class PrivacyActivity : ComponentActivity() {
                     "Sync-Health copia i tuoi dati di salute e sport tra le app che scegli tu. Legge da Health Connect " +
                         "i dati delle app che usi come sorgente e scrive in Health Connect quelli che arrivano da Strava o " +
                         "da file, così Samsung Health e le altre app collegate li vedono. Tratta solo i dati che scegli: " +
-                        "allenamenti (sport, durata, distanza, calorie, dislivello, battito, percorso GPS), passi, " +
+                        "allenamenti (sport, durata, distanza, calorie, dislivello, battito, percorso GPS), " +
                         "frequenza cardiaca, sonno, peso, grasso corporeo, pressione, ossigeno nel sangue e glicemia. " +
                         "I dati restano sul telefono e vengono inviati solo alle destinazioni che hai scelto (per esempio Strava).",
                     modifier = Modifier.padding(24.dp),

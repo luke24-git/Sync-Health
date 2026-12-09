@@ -75,18 +75,18 @@ class ExportTest {
         val oura = AppRef(Kind.HEALTH_CONNECT, "com.ouraring.oura")
         val job = SyncJob(
             id = "j", source = samsung, destinations = setOf(AppRef.FILES),
-            types = setOf(DataType.WORKOUTS, DataType.STEPS, DataType.SLEEP),
+            types = setOf(DataType.WORKOUTS, DataType.HEART_RATE, DataType.SLEEP),
             typeSources = mapOf(DataType.SLEEP to oura),
         )
         val parts = job.parts()
         assertEquals(2, parts.size)
         assertEquals("j", parts[0].id)
-        assertEquals(setOf(DataType.WORKOUTS, DataType.STEPS), parts[0].types)
+        assertEquals(setOf(DataType.WORKOUTS, DataType.HEART_RATE), parts[0].types)
         assertEquals(oura, parts[1].source)
         assertEquals(setOf(DataType.SLEEP), parts[1].types)
         assertEquals("j|${oura.id}", parts[1].id)
         assertEquals(oura, job.sourceOf(DataType.SLEEP))
-        assertEquals(samsung, job.sourceOf(DataType.STEPS))
+        assertEquals(samsung, job.sourceOf(DataType.HEART_RATE))
     }
 
     @Test

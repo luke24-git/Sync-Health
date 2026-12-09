@@ -2,25 +2,21 @@
 
 App Android gratuita che porta in **Samsung Health** gli allenamenti di **Zepp** (orologi
 Amazfit) o di altri orologi, anche se Zepp lo usi sull'iPhone. Non servono account, abbonamenti né
-l'app Salute. Copia anche i passi in Health Connect, ma Samsung Health non li mostra: vedi
-[I passi giornalieri non compaiono in Samsung Health](#i-passi-giornalieri-non-compaiono-in-samsung-health).
+l'app Salute.
 
 - [Guida completa da zero: dall'orologio Zepp a Samsung Health](#guida-completa-da-zero-dallorologio-zepp-a-samsung-health)
 - [Come funziona l'app](#come-funziona-lapp)
-- [I passi dell'app](#i-passi-dellapp)
+- [Come si usa l'app](#come-si-usa-lapp)
 - [Samsung Health vede solo l'ultimo mese? Il trucco della data](#samsung-health-vede-solo-lultimo-mese-il-trucco-della-data)
-- [I passi giornalieri non compaiono in Samsung Health](#i-passi-giornalieri-non-compaiono-in-samsung-health)
 - [Limiti](#limiti) · [Togliere quello che è stato copiato](#togliere-quello-che-è-stato-copiato) · [Compilare l'app](#compilare-lapp)
 
 ## Guida completa da zero: dall'orologio Zepp a Samsung Health
 
-Questa guida porta **tutta la cronologia** degli allenamenti del tuo orologio Zepp/Amazfit (con
-battito e percorso GPS) dentro Samsung Health. I passi giornalieri arrivano in Health Connect, ma
-Samsung Health non li legge ([perché](#i-passi-giornalieri-non-compaiono-in-samsung-health)). Il
-percorso è:
+Questa guida porta **tutta la cronologia** degli allenamenti del tuo orologio Zepp/Amazfit, con
+battito e percorso GPS, dentro Samsung Health. Il percorso è:
 
 ```
-orologio → app Zepp → (internet) → ZeppBridge sul PC → file .fit e .csv
+orologio → app Zepp → (internet) → ZeppBridge sul PC → file .fit
         → telefono Android → Sync-Health → Health Connect → Samsung Health
 ```
 
@@ -76,8 +72,8 @@ Di serie ZeppBridge recupera solo l'ultimo anno.
 
 ### 4. Installa Node.js e scarica questa repo
 
-Lo script che crea i file `.fit` e `.csv` è in questa repo e gira con
-[Node.js](https://nodejs.org/) (versione 24 o successiva). In PowerShell:
+Lo script che crea i file `.fit` è in questa repo e gira con [Node.js](https://nodejs.org/)
+(versione 24 o successiva). In PowerShell:
 
 ```powershell
 winget install OpenJS.NodeJS.LTS
@@ -96,18 +92,15 @@ git clone https://github.com/luke24-git/Sync-Health.git
 Download ZIP** ed estrai lo zip sul Desktop (la cartella si chiamerà `Sync-Health-main`: usa quel
 nome nei comandi sotto).
 
-### 5. Crea i file .fit e il file dei passi
+### 5. Crea i file .fit degli allenamenti
 
 Lo script legge (senza modificarlo) il database di ZeppBridge, `data\zepp.db`, e scrive in una
 cartella:
 
 - un file **`.fit`** per ogni allenamento, con battito, percorso GPS, cadenza e dislivello se
   l'orologio li ha registrati;
-- **`passi_giornalieri.csv`**: una riga per giorno (`data;passi;distanza_km;calorie_attive_kcal;obiettivo_passi`).
-  Sync-Health lo copia in Health Connect, ma Samsung Health non lo mostra
-  ([perché](#i-passi-giornalieri-non-compaiono-in-samsung-health)); resta comunque utile come
-  archivio e per le altre app collegate a Health Connect;
-- **`riepilogo_allenamenti.csv`**: una riga per allenamento, da aprire con Excel.
+- **`riepilogo_allenamenti.csv`**: una riga per allenamento, da aprire con Excel (serve solo a te,
+  Sync-Health non lo usa).
 
 In PowerShell (cambia `3.4.0` con la tua versione di ZeppBridge):
 
@@ -116,16 +109,16 @@ cd "$HOME\Desktop\Sync-Health"
 node strumenti\zeppbridge\esporta-da-zeppbridge.mjs "$HOME\Desktop\ZeppBridge-3.4.0-Windows-Portable\data" "$HOME\Desktop\Allenamenti Zepp"
 ```
 
-Alla fine lo script scrive quanti allenamenti e giorni di passi ha esportato e la **data più
-vecchia dei tuoi dati**: annotala, serve al [passo 9](#9-fai-leggere-a-samsung-health-anche-i-dati-vecchi).
+Alla fine lo script scrive quanti allenamenti ha esportato e la **data del primo allenamento**:
+annotala, serve al [punto 9](#9-fai-leggere-a-samsung-health-anche-gli-allenamenti-vecchi).
 
 - Per esportare solo fino a un certo giorno (compreso) aggiungi in fondo `--fino AAAA-MM-GG`, per
   esempio `--fino 2025-12-31`.
 - Se lo script non trova il database: con la versione portable è nella cartella `data` accanto a
   `ZeppBridge.exe`; se ZeppBridge non può scrivere lì usa `%APPDATA%\zeppbridge\ZeppBridge\data`
   (in quel caso scrivi `"$env:APPDATA\zeppbridge\ZeppBridge\data"` al posto del primo percorso).
-- ZeppBridge ha anche una sua esportazione FIT dalla lista degli allenamenti, ma non crea il file
-  dei passi giornalieri. Questa guida è stata provata con lo script.
+- ZeppBridge ha anche una sua esportazione FIT dalla lista degli allenamenti. Questa guida è stata
+  provata con lo script.
 
 ### 6. Copia la cartella sul telefono
 
@@ -143,26 +136,24 @@ Dal telefono apri l'[ultima release di Sync-Health](https://github.com/luke24-gi
 scarica **Sync-Health.apk** e aprilo. Android chiede di consentire l'installazione da quella fonte:
 consenti e installa.
 
-### 8. Copia tutto in Health Connect con Sync-Health
+### 8. Copia gli allenamenti con Sync-Health
 
-Apri Sync-Health e segui i tre riquadri (dettagli in [I passi dell'app](#i-passi-dellapp)):
+Apri Sync-Health e segui i tre riquadri (dettagli in [Come si usa l'app](#come-si-usa-lapp)):
 
 1. **Consenti l'accesso** → **Consenti** → attiva **Consenti tutto** → **Consenti**.
 2. **Collega Samsung Health** → **Apri l'impostazione** → nella pagina di Samsung Health attiva
    **Consenti tutto**, poi torna indietro.
 3. **Copia i file** → **Cartella** → apri **Download → Allenamenti Zepp** → **Usa questa
-   cartella** → **Consenti**. L'app mostra gli allenamenti e i giorni di passi trovati: premi
-   **Copia in Samsung Health** e aspetta il messaggio verde ("Copiati … allenamenti…"). Il
-   messaggio rosso sui passi è normale: i passi sono in Health Connect ma Samsung Health non li
-   legge.
+   cartella** → **Consenti**. L'app mostra quanti allenamenti ha trovato: premi **Copia in Samsung
+   Health** e aspetta il messaggio verde ("Copiati … allenamenti in Health Connect").
 
-### 9. Fai leggere a Samsung Health anche i dati vecchi
+### 9. Fai leggere a Samsung Health anche gli allenamenti vecchi
 
 Health Connect lascia leggere a Samsung Health solo i dati dell'ultimo mese circa: senza questo
-passo in Samsung Health compaiono solo gli allenamenti recenti. Segui
+punto in Samsung Health compaiono solo gli allenamenti recenti. Segui
 [il trucco della data](#samsung-health-vede-solo-lultimo-mese-il-trucco-della-data) usando la
-**data più vecchia** che ha scritto lo script al passo 5 (è la data del primo allenamento, o del
-primo giorno di passi se è più vecchio). Alla fine ricopia con Sync-Health come al passo 8.
+**data del primo allenamento** che ha scritto lo script al punto 5. Alla fine ricopia con
+Sync-Health come al punto 8.
 
 ### 10. Controlla in Samsung Health
 
@@ -187,46 +178,40 @@ qualche minuto e riprova.
   sul PC finché non cancelli la cartella di ZeppBridge.
 - Se hai attivato il debug USB per il trucco della data, spegnilo: **Impostazioni → Opzioni
   sviluppatore → Debug USB**.
-- Per gli allenamenti nuovi: in ZeppBridge aggiorna i dati, rifai i passi 5, 6 e 8. Quelli già
+- Per gli allenamenti nuovi: in ZeppBridge aggiorna i dati, rifai i punti 5, 6 e 8. Quelli già
   copiati non vengono doppiati.
 
 ## Come funziona l'app
 
-Sync-Health legge i tuoi file sul telefono Android e scrive allenamenti e passi in **Health
-Connect**. Da lì Samsung Health prende gli allenamenti (non i passi: vedi
-[sotto](#i-passi-giornalieri-non-compaiono-in-samsung-health)). Legge:
+Sync-Health legge i tuoi file di allenamento sul telefono Android e li scrive in **Health
+Connect**, da cui Samsung Health li prende. Legge:
 
 - **file di singoli allenamenti**: **.fit**, **.gpx**, **.tcx** (anche compressi **.gz**). Hanno
   tutto: sport, orari, durata, distanza, calorie e, se il file li contiene, **percorso GPS**,
   **battito** e dislivello;
-- **passi in .csv**, anche con una riga per giorno (per esempio `data;passi`). Il tipo di dati si
-  riconosce dal nome del file: `passi_….csv` o `steps_….csv` (e allo stesso modo `peso_…`,
-  `distanza_…`…);
 - lo **zip con tutti i dati di Zepp** (protetto da password), che però ha solo il riepilogo di ogni
   allenamento, senza GPS né battito;
 - l'esportazione di **Salute** di Apple.
 
 Gli allenamenti già presenti non vengono doppiati: ricopiare gli stessi file li riscrive invece di
-duplicarli. Per i passi si saltano i giorni che un'altra app (per esempio il telefono) ha già
-scritto, così Samsung Health non li somma due volte.
+duplicarli.
 
 Serve Android 9 o successivo. Fino ad Android 13 serve anche l'app Health Connect dal Play Store
 (l'app te la propone); da Android 14 è già nel sistema.
 
-## I passi dell'app
+## Come si usa l'app
 
-L'app ha tre riquadri; il numero diventa una ✓ verde quando il passo è fatto.
+L'app ha tre riquadri; il numero diventa una ✓ verde quando il riquadro è fatto.
 
 1. **Consenti l'accesso**: premi **Consenti** e consenti tutto. Così Sync-Health può scrivere in
    Health Connect.
 2. **Collega Samsung Health**: premi **Apri l'impostazione**. Si apre Health Connect sulla pagina
    di **Samsung Health** (in alto c'è il suo logo, non quello di Sync-Health): attiva **Consenti
-   tutto**. Tra i dati che può leggere deve essere acceso almeno **Esercizio fisico** (i **Passi**
-   non ci sono: Samsung Health non chiede di leggerli).
+   tutto**. Tra i dati che può leggere deve essere acceso almeno **Esercizio fisico**.
 3. **Copia i file**: premi **Cartella** e scegli la cartella con i file (non la cartella Download
    intera: una sua sottocartella), oppure **File** per sceglierne alcuni o lo zip di Zepp. L'app
-   mostra cosa ha trovato; premi **Copia in Samsung Health**. Poi apri Samsung Health: prende i dati
-   da Health Connect quando si apre, a volte dopo qualche minuto.
+   mostra quanti allenamenti ha trovato; premi **Copia in Samsung Health**. Poi apri Samsung
+   Health: prende gli allenamenti da Health Connect quando si apre, a volte dopo qualche minuto.
 
 Non hai i file .fit? Oltre a [ZeppBridge](#guida-completa-da-zero-dallorologio-zepp-a-samsung-health)
 c'è l'esportazione dell'app Zepp: **Profilo → Impostazioni → Account → Esporta dati**. Zepp mostra
@@ -247,16 +232,15 @@ in Health Connect ci sono tutti.
 
 Health Connect calcola quella data **dall'orologio del telefono nel momento in cui concedi i
 permessi**. Quindi basta ridare i permessi a Samsung Health con la data del telefono spostata
-indietro, alla **data più vecchia dei tuoi dati** (quella del primo allenamento, o del primo giorno
-di passi se è più vecchio; lo script di ZeppBridge la scrive alla fine). Health Connect toglie poi
-30 giorni, quindi quella data è già coperta.
+indietro, alla **data del tuo primo allenamento** (lo script di ZeppBridge la scrive alla fine).
+Health Connect toglie poi 30 giorni, quindi quel giorno è già coperto.
 
 ### Dal telefono
 
 1. **Chiudi Samsung Health**: Impostazioni → **App → Samsung Health → Arresto forzato**, così non
    scrive nulla mentre la data è sbagliata.
 2. Impostazioni → **Gestione generale → Data e ora**: spegni **Data e ora automatiche** e imposta
-   come data quella **più vecchia dei tuoi dati**.
+   come data quella del **primo allenamento**.
 3. In Sync-Health premi **Apri l'impostazione** (o apri Health Connect → **Samsung Health**):
    **spegni "Consenti tutto"**; se chiede di eliminare anche i dati rispondi **no**. Poi
    **riaccendi "Consenti tutto"**.
@@ -289,7 +273,7 @@ comunque toccati a mano sul telefono, perché Health Connect non accetta tocchi 
    adb devices
    ```
 
-4. Chiudi Samsung Health e porta la data al giorno più vecchio dei tuoi dati (sostituisci
+4. Chiudi Samsung Health e porta la data al giorno del primo allenamento (sostituisci
    `AAAA-MM-GG`):
 
    ```powershell
@@ -309,44 +293,11 @@ comunque toccati a mano sul telefono, perché Health Connect non accetta tocchi 
    adb shell date
    ```
 
-7. Ricopia con Sync-Health (passo 6 sopra) e apri Samsung Health.
+7. Ricopia con Sync-Health (punto 6 sopra) e apri Samsung Health.
 
 Provato a dicembre 2026 su un Galaxy A54 con Samsung Health 7.1.4: prima Samsung Health mostrava
 solo gli allenamenti dell'ultimo mese; dopo il trucco ha mostrato tutti i 199 allenamenti di tre
 anni, con lo stesso numero di sessioni per anno dei file.
-
-## I passi giornalieri non compaiono in Samsung Health
-
-Nella schermata **Passi** di Samsung Health i giorni copiati con Sync-Health restano a 0 ("Nessun
-dato sui passi registrato"), anche quel giorno se c'è un allenamento. I passi però sono stati
-copiati: in Health Connect → **Dati e accesso → Passi** ogni giorno ha il suo totale scritto da
-Sync-Health. Il problema è di Samsung Health, e il trucco della data non lo risolve:
-
-- Samsung Health (provato con la 7.1.4) **non chiede il permesso di leggere i passi** da Health
-  Connect. Lo vedi in Health Connect → **Dati e accesso → Passi → Accesso**: Samsung Health è solo
-  tra le app che possono **scrivere** i passi, non tra quelle che li possono **leggere**. Dal PC, con
-  il debug USB, lo conferma questo comando, che non elenca `READ_STEPS`:
-
-  ```powershell
-  adb shell dumpsys package com.sec.android.app.shealth | Select-String "health.READ_"
-  ```
-
-- Samsung Health conta solo i passi del telefono e degli orologi Galaxy, e non lascia ad altre app
-  scriverli direttamente: nemmeno il suo SDK per sviluppatori permette di scrivere i passi.
-- Trasformare i passi in allenamenti (file `.fit` di camminata) non serve: gli allenamenti presi da
-  Health Connect aggiungono **tempo di attività** e **calorie** alla giornata, ma **0 passi**.
-  Provato: il giorno di una corsa importata Samsung Health mostra "0 passi, Tempo di attività 28
-  minuti, 417 Calorie da attività". In più si avrebbe un finto allenamento per ogni giorno.
-- Nelle impostazioni di Samsung Health non c'è un'altra fonte di passi: **Applicazioni e servizi
-  connessi → Servizi** offre solo Strava (esercizio) e Technogym (account), **App** è vuoto e
-  **Connessione Salute** usa i permessi di Health Connect, che per i passi sono solo in scrittura.
-
-Quindi in Samsung Health arrivano gli **allenamenti** (con durata, distanza, calorie, battito e
-percorso), ma non i passi giornalieri dell'orologio Zepp. I passi restano in Health Connect, dove li
-leggono le altre app collegate, e nel file `passi_giornalieri.csv`. Se una versione futura di
-Samsung Health chiederà di leggere i passi, basterà attivarli nella sua pagina di Health Connect e
-ricopiare il file: Sync-Health smette di mostrare l'avviso rosso appena Samsung Health chiede quel
-permesso.
 
 ## Limiti
 

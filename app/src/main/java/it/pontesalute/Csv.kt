@@ -18,7 +18,6 @@ import java.util.Locale
  */
 object Csv {
     private val COLUMNS = mapOf(
-        DataType.STEPS to listOf("inizio", "fine", "passi"),
         DataType.DISTANCE to listOf("inizio", "fine", "metri"),
         DataType.ACTIVE_CALORIES to listOf("inizio", "fine", "kcal"),
         DataType.FLOORS to listOf("inizio", "fine", "piani"),
@@ -137,7 +136,7 @@ object Csv {
         // Nelle righe di dati la prima colonna è un orario, quindi contiene cifre
         val hasHeader = first.firstOrNull()?.none { it.isDigit() } == true
         val wanted = COLUMNS.getValue(type)
-        // Un giorno per riga ("data;passi", come i totali giornalieri esportati da Zepp e da altre
+        // Un giorno per riga (per esempio "data;metri", come i totali giornalieri esportati da molte
         // app): senza colonne inizio e fine, ogni riga vale da mezzanotte a mezzanotte
         val daily = type.shape == Shape.INTERVAL && hasHeader &&
             first.none { it.startsWith("inizio") || it.startsWith("start") } &&

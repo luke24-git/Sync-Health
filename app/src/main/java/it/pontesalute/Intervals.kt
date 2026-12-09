@@ -34,7 +34,7 @@ class IntervalsApi(private val key: String) {
 
         /** Tipi di dati che Intervals.icu tiene: gli allenamenti e i valori giornalieri del "wellness". */
         val TYPES = setOf(
-            DataType.WORKOUTS, DataType.STEPS, DataType.RESTING_HEART_RATE, DataType.HRV, DataType.VO2_MAX,
+            DataType.WORKOUTS, DataType.RESTING_HEART_RATE, DataType.HRV, DataType.VO2_MAX,
             DataType.RESPIRATORY_RATE, DataType.BLOOD_PRESSURE, DataType.OXYGEN, DataType.GLUCOSE,
             DataType.WEIGHT, DataType.BODY_FAT,
         )
@@ -133,7 +133,7 @@ class IntervalsApi(private val key: String) {
 private object Wellness {
     /** Campo per i tipi con un solo valore al giorno. */
     val FIELD = mapOf(
-        DataType.STEPS to "steps", DataType.RESTING_HEART_RATE to "restingHR", DataType.HRV to "hrv",
+        DataType.RESTING_HEART_RATE to "restingHR", DataType.HRV to "hrv",
         DataType.VO2_MAX to "vo2max", DataType.RESPIRATORY_RATE to "respiration", DataType.OXYGEN to "spO2",
         DataType.GLUCOSE to "bloodGlucose", DataType.WEIGHT to "weight", DataType.BODY_FAT to "bodyFat",
     )
@@ -202,9 +202,6 @@ class IntervalsSource(private val api: IntervalsApi) : Source {
             val morning = date.atTime(8, 0).atZone(zone)
             fun num(k: String) = if (d.isNull(k)) null else d.optDouble(k).takeIf { it.isFinite() && it > 0 }
             when (item.type) {
-                DataType.STEPS -> num("steps")?.let {
-                    samples += Sample(dayStart, date.plusDays(1).atStartOfDay(zone).toInstant(), morning.offset, it)
-                }
                 DataType.BLOOD_PRESSURE -> {
                     val sys = num("systolic"); val dia = num("diastolic")
                     if (sys != null && dia != null) samples += Sample(morning.toInstant(), morning.toInstant(), morning.offset, sys, dia)
@@ -235,7 +232,6 @@ class IntervalsDestination(private val api: IntervalsApi) : Destination {
                 val sorted = list.sortedBy { it.start }
                 val o = JSONObject().put("id", date.toString())
                 when (type) {
-                    DataType.STEPS -> o.put("steps", sorted.sumOf { it.value }.toLong())
                     DataType.BLOOD_PRESSURE -> sorted.last().let { o.put("systolic", it.value.toInt()).put("diastolic", it.value2.toInt()) }
                     DataType.RESTING_HEART_RATE -> o.put("restingHR", sorted.minOf { it.value }.toInt())
                     DataType.HRV, DataType.OXYGEN, DataType.RESPIRATORY_RATE, DataType.GLUCOSE ->

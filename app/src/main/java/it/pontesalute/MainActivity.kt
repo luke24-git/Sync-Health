@@ -42,8 +42,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.InputStream
-import java.time.Duration
-import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -52,13 +50,6 @@ private val Line = Color(0xFFE5E7EB)
 private val Ok = Color(0xFF15803D)
 private val Bad = Color(0xFFB91C1C)
 private val DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy")
-
-/** Un file CSV letto: passi, battito, peso… ([type] dal nome del file). */
-private class CsvFile(val name: String, val type: DataType, val samples: List<Sample>) {
-    /** Una riga per giorno (come i totali giornalieri dei passi). */
-    val daily = samples.all { Duration.between(it.start, it.end).toHours() in 23..25 }
-    val unit get() = if (daily) "giorni" else "valori"
-}
 
 /**
  * Una sola cosa: gli allenamenti di Zepp per iPhone in Samsung Health.
@@ -81,12 +72,8 @@ class MainActivity : ComponentActivity() {
     private var copyAnyway by mutableStateOf(false)
     private var skippedOther by mutableStateOf(false)
     private var found by mutableStateOf<List<AppleHealth.Found>?>(null)
-    /** Dati dai file CSV scelti insieme agli allenamenti. */
-    private var csvFiles by mutableStateOf<List<CsvFile>>(emptyList())
-    /** File CSV che non si sa a che dati corrispondono (per esempio un riepilogo). */
-    private var ignored by mutableStateOf<List<String>>(emptyList())
     private var showZeppHelp by mutableStateOf(false)
-    /** Fonte degli allenamenti oppure "csv:<nome file>" → da copiare. */
+    /** Fonte degli allenamenti → da copiare. */
     private val chosen = mutableStateMapOf<String, Boolean>()
     /** Cosa sta facendo l'app (null = niente). */
     private var busy by mutableStateOf<String?>(null)
@@ -136,8 +123,7 @@ class MainActivity : ComponentActivity() {
             HeartRateRecord::class, ElevationGainedRecord::class,
         ).map { HealthPermission.getWritePermission(it) } + HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE
         val read = HcPermissions.all(this).filter { ".READ_" in it && it != HcPermissions.BACKGROUND }
-        // Anche i passi, che arrivano dai file CSV
-        return (write + read + HcPermissions.write(DataType.STEPS)).toSet()
+        return (write + read).toSet()
     }
 
     private val permissionsOk get() = sessionWrite in granted && sessionRead in granted
@@ -155,18 +141,6 @@ class MainActivity : ComponentActivity() {
                 emptyMap()
             }
         }
-    }
-
-    /**
-     * Vero se Samsung Health chiede il permesso di leggere i passi da Health Connect.
-     * La versione 7.1.4 non lo chiede: i passi copiati restano in Health Connect ma Samsung Health non li mostra.
-     */
-    private fun samsungReadsSteps(): Boolean = try {
-        @Suppress("DEPRECATION")
-        packageManager.getPackageInfo(Apps.SAMSUNG_HEALTH, android.content.pm.PackageManager.GET_PERMISSIONS)
-            .requestedPermissions.orEmpty().contains("android.permission.health.READ_STEPS")
-    } catch (e: Exception) {
-        false
     }
 
     private fun openApp(pkg: String) {
@@ -232,28 +206,24 @@ class MainActivity : ComponentActivity() {
             }
         }.getOrNull() ?: uri.lastPathSegment.orEmpty()
 
-    private fun isCsv(name: String) = name.lowercase().endsWith(".csv")
-
-    /** File che si leggono uno per uno: allenamenti (.fit, .gpx, .tcx, anche .gz) e dati in .csv. */
-    private fun usable(name: String) = ActivityFiles.isActivity(name) || isCsv(name)
+    /** File che si leggono uno per uno: allenamenti .fit, .gpx, .tcx (anche .gz). */
+    private fun usable(name: String) = ActivityFiles.isActivity(name)
 
     private fun reset() {
         found = null
-        csvFiles = emptyList()
-        ignored = emptyList()
         result = null
         error = null
         needPassword = false
     }
 
-    /** Uno zip (esportazione di Zepp o di Salute) oppure uno o più file di allenamento e CSV. */
+    /** Uno zip (esportazione di Zepp o di Salute) oppure uno o più file di allenamento. */
     private fun pick(uris: List<Uri>) {
         val names = uris.map { displayName(it) }
         if (names.all(::usable)) readFiles(uris.zip(names))
         else if (uris.size == 1) readFile(uris[0])
         else {
             reset()
-            error = "Scegli uno zip da solo, oppure file .fit, .gpx, .tcx e .csv (o tutta la cartella)."
+            error = "Scegli uno zip da solo, oppure file .fit, .gpx e .tcx (o tutta la cartella)."
         }
     }
 
@@ -281,43 +251,23 @@ class MainActivity : ComponentActivity() {
                 out.sortedBy { it.second.lowercase() }
             }
             showBusy(null)
-            if (files.isEmpty()) error = "Nella cartella non ci sono file .fit, .gpx, .tcx o .csv."
+            if (files.isEmpty()) error = "Nella cartella non ci sono file .fit, .gpx o .tcx."
             else readFiles(files)
         }
     }
 
-    /**
-     * Legge i singoli file: gli allenamenti hanno tutto, percorso GPS e battito compresi; i CSV
-     * contengono passi o altri dati, riconosciuti dal nome (passi_….csv, peso_….csv…).
-     */
+    /** Legge i singoli file di allenamento: hanno tutto, percorso GPS e battito compresi. */
     private fun readFiles(files: List<Pair<Uri, String>>) {
         reset()
         apple = false
         lifecycleScope.launch {
             showBusy("Lettura dei file…")
             val list = mutableListOf<AppleHealth.Found>()
-            val csv = mutableListOf<CsvFile>()
-            val unknown = mutableListOf<String>()
             val bad = mutableListOf<String>()
             for ((i, f) in files.withIndex()) {
                 val (uri, name) = f
                 progress = (i + 1f) / files.size
                 try {
-                    if (isCsv(name)) {
-                        val type = DataType.fromFileName(name)
-                        if (type == null || type == DataType.WORKOUTS) {
-                            unknown += name
-                            continue
-                        }
-                        val samples = withContext(Dispatchers.IO) {
-                            contentResolver.openInputStream(uri)?.use {
-                                Csv.read(type, it.readBytes().toString(Charsets.UTF_8), Instant.EPOCH, Instant.MAX)
-                            } ?: throw IllegalStateException("file non disponibile")
-                        }
-                        if (samples.isEmpty()) bad += "$name (nessuna riga valida: controlla colonne e date)"
-                        else csv += CsvFile(name, type, samples.sortedBy { it.start })
-                        continue
-                    }
                     val w = withContext(Dispatchers.IO) {
                         contentResolver.openInputStream(uri)?.use { ActivityFiles.parse(name, it.buffered(), "file-$name") }
                             ?: throw IllegalStateException("file non disponibile")
@@ -328,8 +278,7 @@ class MainActivity : ComponentActivity() {
                     bad += "$name (${e.message ?: e.javaClass.simpleName})"
                 }
             }
-            show(list.sortedBy { it.workout.start }, emptyList(), csv)
-            ignored = unknown
+            show(list.sortedBy { it.workout.start }, emptyList())
             if (bad.isNotEmpty()) error = "Non riesco a leggere: " + bad.take(5).joinToString("; ") +
                 if (bad.size > 5) " e altri ${bad.size - 5}" else ""
             showBusy(null)
@@ -384,29 +333,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun show(list: List<AppleHealth.Found>, files: List<String>, csv: List<CsvFile> = emptyList()) {
+    private fun show(list: List<AppleHealth.Found>, files: List<String>) {
         chosen.clear()
         list.map { it.source }.distinct().forEach { chosen[it] = true }
-        csv.forEach { chosen["csv:${it.name}"] = true }
         found = list
-        csvFiles = csv
         copyAnyway = false
         skippedOther = false
-        if (list.isEmpty() && csv.isEmpty()) error = if (apple || files.isEmpty()) "Nei file scelti non ci sono allenamenti né dati." else
+        if (list.isEmpty()) error = if (apple || files.isEmpty()) "Nei file scelti non ci sono allenamenti." else
             "Nel file non ho trovato allenamenti. File letti:\n" + files.take(12).joinToString("\n") +
                 "\nFai uno screenshot di questa pagina: serve per riconoscere il formato."
     }
 
     private fun copy() {
         val list = found?.filter { chosen[it.source] == true }.orEmpty()
-        val csv = csvFiles.filter { chosen["csv:${it.name}"] == true }
-        if (list.isEmpty() && csv.isEmpty()) return
+        if (list.isEmpty()) return
         lifecycleScope.launch {
             val g = HcPermissions.granted(this@MainActivity)
             granted = g
-            val csvWrite = csv.map { HcPermissions.write(it.type) }.toSet()
-            if ((list.isNotEmpty() && sessionWrite !in g) || !g.containsAll(csvWrite)) {
-                permissionLauncher.launch(neededPermissions() + csvWrite)
+            if (sessionWrite !in g) {
+                permissionLauncher.launch(neededPermissions())
                 return@launch
             }
             result = null
@@ -414,7 +359,7 @@ class MainActivity : ComponentActivity() {
             skippedOther = false
             try {
                 progress = 0f
-                val full = if (list.isEmpty()) emptyList() else if (apple) {
+                val full = if (apple) {
                     showBusy("Lettura di battito e percorsi GPS…")
                     withContext(Dispatchers.IO) { openFile { AppleHealth.details(it, list) } }
                 } else list.map { it.workout }
@@ -463,40 +408,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                // Dati dei CSV: si saltano i periodi che un'altra app ha già scritto (per esempio i passi
-                // contati dal telefono), così Samsung Health non li somma due volte
-                val csvLines = mutableListOf<String>()
-                for ((i, f) in csv.withIndex()) {
-                    showBusy("Copia di ${f.type.label.lowercase()}: file ${i + 1} di ${csv.size}")
-                    progress = (i + 1f) / csv.size
-                    var attempt = 0
-                    while (true) {
-                        try {
-                            val fresh = reader.withoutExisting(f.type, f.samples)
-                            val n = if (fresh.isEmpty()) 0 else writer.writeSamples(f.type, fresh)
-                            val other = f.samples.size - n
-                            csvLines += "${f.type.label}: copiati $n ${f.unit} su ${f.samples.size}" +
-                                if (other > 0) " (gli altri c'erano già o non erano validi, per esempio i giorni a zero)." else "."
-                            break
-                        } catch (e: Exception) {
-                            if (e is CancellationException) throw e
-                            val msg = e.message.orEmpty().lowercase()
-                            if (attempt < 3 && ("rate" in msg || "quota" in msg)) {
-                                attempt++
-                                showBusy("Health Connect chiede una pausa: riprendo tra un minuto")
-                                delay(60_000)
-                                continue
-                            }
-                            csvLines += "${f.type.label}: non copiati (${e.message ?: e.javaClass.simpleName})."
-                            break
-                        }
-                    }
-                }
                 result = buildString {
-                    if (list.isEmpty()) {
-                        append(csvLines.joinToString("\n"))
-                        return@buildString
-                    }
                     if (written > 0 || replaced == 0) append(if (written == 1) "Copiato 1 allenamento in Health Connect." else "Copiati $written allenamenti in Health Connect.")
                     if (replaced > 0) append(
                         (if (written > 0) " " else "") +
@@ -509,7 +421,6 @@ class MainActivity : ComponentActivity() {
                             (if (skipped == 1) " ed è stato saltato." else " e sono stati saltati.")
                     )
                     if (failed > 0) append(if (failed == 1) " 1 non è stato scritto ($lastError)." else " $failed non sono stati scritti ($lastError).")
-                    csvLines.forEach { append("\n").append(it) }
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -563,13 +474,13 @@ class MainActivity : ComponentActivity() {
 
                 // 3. File da copiare
                 Step("3", "Copia i file", result != null && error == null,
-                    if (list == null && csvFiles.isEmpty()) "Allenamenti .fit .gpx .tcx, passi .csv o lo zip di Zepp." else null) {
+                    if (list == null) "Allenamenti .fit .gpx .tcx o lo zip di Zepp." else null) {
                     val working = busy != null
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { folderLauncher.launch(null) }, enabled = !working && hcOk) { Text("Cartella") }
                         OutlinedButton(onClick = { fileLauncher.launch(arrayOf("*/*")) }, enabled = !working && hcOk) { Text("File") }
                     }
-                    if (list == null && csvFiles.isEmpty()) Text(
+                    if (list == null) Text(
                         "La cartella Download intera non si può scegliere: usa una sua sottocartella.",
                         fontSize = 12.sp, color = Muted,
                     )
@@ -581,20 +492,14 @@ class MainActivity : ComponentActivity() {
                         )
                         Button(onClick = ::unlock, enabled = !working && password.isNotBlank()) { Text("Apri il file") }
                     }
-                    val csv = csvFiles
-                    if (!list.isNullOrEmpty() || csv.isNotEmpty()) {
-                        if (!list.isNullOrEmpty()) Text(
+                    if (!list.isNullOrEmpty()) {
+                        Text(
                             if (list.size == 1) "Trovato 1 allenamento, del ${day(list.first())}:"
                             else "Trovati ${list.size} allenamenti, dal ${day(list.first())} al ${day(list.last())}:",
                             fontSize = 14.sp,
                         )
-                        list.orEmpty().groupingBy { it.source }.eachCount().entries.sortedByDescending { it.value }.forEach { (src, n) ->
+                        list.groupingBy { it.source }.eachCount().entries.sortedByDescending { it.value }.forEach { (src, n) ->
                             Choice(src, "$src · $n " + if (n == 1) "allenamento" else "allenamenti", working)
-                        }
-                        csv.forEach { f ->
-                            val from = f.samples.first().start.atZone(ZoneId.systemDefault()).format(DAY)
-                            val to = f.samples.last().start.atZone(ZoneId.systemDefault()).format(DAY)
-                            Choice("csv:${f.name}", "${f.type.label} · ${f.samples.size} ${f.unit}, dal $from al $to", working)
                         }
                         Button(
                             onClick = ::copy, enabled = !working && permissionsOk && chosen.values.any { it },
@@ -602,11 +507,6 @@ class MainActivity : ComponentActivity() {
                         ) { Text("Copia in Samsung Health") }
                         if (!permissionsOk) Text("Prima completa il passo 1.", fontSize = 13.sp, color = Bad)
                     }
-                    if (ignored.isNotEmpty()) Text(
-                        "Non usati, perché dal nome non si capisce che dati contengono: " + ignored.take(3).joinToString(", ") +
-                            ". Per i passi il nome deve iniziare con passi_ o steps_.",
-                        fontSize = 12.sp, color = Muted,
-                    )
                     busy?.let {
                         Text(it, fontSize = 13.sp)
                         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
@@ -614,15 +514,9 @@ class MainActivity : ComponentActivity() {
                     error?.let { Text(it, fontSize = 13.sp, color = Bad) }
                     if (result != null) {
                         Text(
-                            "I dati sono in Health Connect: Samsung Health li prende quando lo apri, a volte dopo " +
-                                "qualche ora. Ricopiare gli stessi file non crea doppioni.",
+                            "Gli allenamenti sono in Health Connect: Samsung Health li prende quando lo apri, a volte " +
+                                "dopo qualche ora. Ricopiare gli stessi file non crea doppioni.",
                             fontSize = 13.sp, color = Muted,
-                        )
-                        if (csv.any { it.type == DataType.STEPS } && !samsungReadsSteps()) Text(
-                            "I passi sono in Health Connect, ma questa versione di Samsung Health non legge i passi " +
-                                "delle altre app: lì vedrai solo quelli contati dal telefono o da un orologio Galaxy. " +
-                                "Li possono leggere le altre app collegate a Health Connect.",
-                            fontSize = 13.sp, color = Bad,
                         )
                         OutlinedButton(onClick = { openApp(Apps.SAMSUNG_HEALTH) }) { Text("Apri Samsung Health") }
                     }

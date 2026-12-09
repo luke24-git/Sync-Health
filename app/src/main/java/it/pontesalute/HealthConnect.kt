@@ -30,7 +30,6 @@ import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.RespiratoryRateRecord
 import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
-import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.Vo2MaxRecord
 import androidx.health.connect.client.records.WeightRecord
@@ -74,7 +73,6 @@ object HcPermissions {
             ExerciseSessionRecord::class, DistanceRecord::class, TotalCaloriesBurnedRecord::class,
             HeartRateRecord::class, ElevationGainedRecord::class,
         ),
-        DataType.STEPS to listOf(StepsRecord::class),
         DataType.DISTANCE to listOf(DistanceRecord::class),
         DataType.ACTIVE_CALORIES to listOf(ActiveCaloriesBurnedRecord::class),
         DataType.FLOORS to listOf(FloorsClimbedRecord::class),
@@ -237,7 +235,7 @@ class HealthConnectWriter(context: Context) {
     }
 
     /**
-     * Scrive misure di un tipo (passi, battito, peso…). Ogni record ha un ID legato al tipo e al
+     * Scrive misure di un tipo (battito, peso, distanza…). Ogni record ha un ID legato al tipo e al
      * momento: riscriverlo lo aggiorna invece di duplicarlo. Restituisce quanti record ha scritto.
      */
     suspend fun writeSamples(type: DataType, samples: List<Sample>): Int {
@@ -324,12 +322,6 @@ class HealthConnectWriter(context: Context) {
             // Nei file l'altezza è in centimetri
             DataType.HEIGHT -> instant({ it > 0 && it <= 300 }) { s, o, m ->
                 HeightRecord(time = s.start, zoneOffset = o, height = Length.meters(s.value / 100), metadata = m)
-            }
-            DataType.STEPS -> samples.filter { it.end.isAfter(it.start) && it.value >= 1 }.map {
-                StepsRecord(
-                    startTime = it.start, startZoneOffset = off(it), endTime = it.end, endZoneOffset = off(it, it.end),
-                    count = it.value.toLong().coerceIn(1, 1_000_000), metadata = meta("${at(it)}-${it.end.epochSecond}"),
-                )
             }
             // Battiti raggruppati per ora: un record per ogni ora con misure
             DataType.HEART_RATE -> samples.filter { it.value in 1.0..300.0 }
@@ -429,7 +421,6 @@ class HealthConnectReader(context: Context, private val granted: Set<String>) {
             val origins = try {
                 val metric: AggregateMetric<*>? = when (type) {
                     DataType.WORKOUTS -> ExerciseSessionRecord.EXERCISE_DURATION_TOTAL
-                    DataType.STEPS -> StepsRecord.COUNT_TOTAL
                     DataType.HEART_RATE -> HeartRateRecord.MEASUREMENTS_COUNT
                     DataType.SLEEP -> SleepSessionRecord.SLEEP_DURATION_TOTAL
                     DataType.WEIGHT -> WeightRecord.WEIGHT_AVG
@@ -464,8 +455,6 @@ class HealthConnectReader(context: Context, private val granted: Set<String>) {
         val o = origin(pkg)
         fun mine(r: Record) = r.metadata.dataOrigin.packageName == ownPackage
         val list: List<Sample> = when (type) {
-            DataType.STEPS -> readAll(StepsRecord::class, range, o).filterNot(::mine)
-                .map { Sample(it.startTime, it.endTime, it.startZoneOffset, it.count.toDouble()) }
             DataType.HEART_RATE -> readAll(HeartRateRecord::class, range, o).filterNot(::mine).flatMap { r ->
                 r.samples.filter { !it.time.isBefore(after) && it.time.isBefore(before) }
                     .map { Sample(it.time, it.time, r.startZoneOffset, it.beatsPerMinute.toDouble()) }
@@ -539,7 +528,7 @@ class HealthConnectReader(context: Context, private val granted: Set<String>) {
         val existing = samples(type, from, to, null)
         if (existing.isEmpty()) return samples
         return when {
-            // Passi, distanza, acqua, pasti…: si scarta ciò che si sovrappone a un periodo già coperto
+            // Distanza, acqua, pasti…: si scarta ciò che si sovrappone a un periodo già coperto
             type.shape == Shape.INTERVAL || type.shape == Shape.NUTRITION -> {
                 val taken = Spans(existing)
                 samples.filter { !taken.overlaps(it) }
@@ -688,7 +677,6 @@ class HealthConnectReader(context: Context, private val granted: Set<String>) {
 
     private fun start(r: Record): Instant? = when (r) {
         is ExerciseSessionRecord -> r.startTime
-        is StepsRecord -> r.startTime
         is DistanceRecord -> r.startTime
         is ActiveCaloriesBurnedRecord -> r.startTime
         is FloorsClimbedRecord -> r.startTime

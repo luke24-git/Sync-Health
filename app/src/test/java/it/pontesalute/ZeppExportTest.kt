@@ -41,7 +41,7 @@ class ZeppExportTest {
 
     @Test
     fun altriCsvIgnorati() {
-        assertTrue(ZeppExport.workouts("date,steps,distance,calories\n2025-05-10,9000,6000,300").isEmpty())
+        assertTrue(ZeppExport.workouts("date,distance,calories\n2025-05-10,6000,300").isEmpty())
         assertTrue(ZeppExport.workouts("date,time,heartRate\n2025-05-10,07:31,128").isEmpty())
     }
 
@@ -55,7 +55,7 @@ class ZeppExportTest {
     private fun zip(method: EncryptionMethod): File {
         val dir = Files.createTempDirectory("zepp").toFile()
         val csv = File(dir, "SPORT_1700000000.csv").apply { writeText(sportCsv) }
-        val steps = File(dir, "ACTIVITY_1700000000.csv").apply { writeText("date,steps,distance,calories\n2025-05-10,9000,6000,300") }
+        val activity = File(dir, "ACTIVITY_1700000000.csv").apply { writeText("date,distance,calories\n2025-05-10,6000,300") }
         val out = File(dir, "export.zip")
         val p = ZipParameters().apply {
             isEncryptFiles = true
@@ -64,7 +64,7 @@ class ZeppExportTest {
         }
         ZipFile(out, "Zepp-4821".toCharArray()).use { z ->
             z.addFile(csv, ZipParameters(p).apply { fileNameInZip = "SPORT/SPORT_1700000000.csv" })
-            z.addFile(steps, ZipParameters(p).apply { fileNameInZip = "ACTIVITY/ACTIVITY_1700000000.csv" })
+            z.addFile(activity, ZipParameters(p).apply { fileNameInZip = "ACTIVITY/ACTIVITY_1700000000.csv" })
         }
         return out
     }

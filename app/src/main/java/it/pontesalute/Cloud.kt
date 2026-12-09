@@ -41,7 +41,7 @@ enum class Cloud(
         "Oura", Kind.OURA, "https://cloud.ouraring.com/oauth/authorize",
         "personal daily heartrate workout spo2", "cloud.ouraring.com/oauth/applications",
         setOf(
-            DataType.WORKOUTS, DataType.STEPS, DataType.HEART_RATE, DataType.RESTING_HEART_RATE, DataType.HRV,
+            DataType.WORKOUTS, DataType.HEART_RATE, DataType.RESTING_HEART_RATE, DataType.HRV,
             DataType.OXYGEN, DataType.VO2_MAX, DataType.SLEEP,
         ),
     ),
@@ -303,11 +303,6 @@ class OuraSource(private val auth: CloudAuth) : Source {
             return t.toInstant() to t.offset
         }
         when (item.type) {
-            DataType.STEPS -> for (o in all("daily_activity", days(p.start, p.end))) {
-                val steps = o.optDouble("steps", 0.0).takeIf { it > 0 } ?: continue
-                val d = LocalDate.parse(o.getString("day")).atStartOfDay(zone)
-                samples += Sample(d.toInstant(), d.plusDays(1).toInstant(), d.offset, steps)
-            }
             DataType.HEART_RATE -> {
                 val q = "start_datetime=${enc(p.start)}&end_datetime=${enc(p.end)}"
                 for (o in all("heartrate", q)) {

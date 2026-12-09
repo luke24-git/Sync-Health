@@ -1,8 +1,7 @@
-// Esporta dal database di ZeppBridge (https://github.com/lingcang728/ZeppBridge):
+// Esporta gli allenamenti dal database di ZeppBridge (https://github.com/lingcang728/ZeppBridge):
 //  - un file .fit per ogni allenamento (con battito, percorso GPS, cadenza e dislivello se ci sono)
 //  - riepilogo_allenamenti.csv (una riga per allenamento, separatore ;)
-//  - passi_giornalieri.csv (una riga per giorno: data;passi;distanza_km;calorie_attive_kcal;obiettivo_passi)
-// I file si importano in Samsung Health con l'app Sync-Health.
+// I file .fit si importano in Samsung Health con l'app Sync-Health.
 //
 // Uso (serve Node.js 24 o successivo; provato con la 24.15):
 //   node esporta-da-zeppbridge.mjs <cartella data di ZeppBridge> <cartella di uscita> [--fino AAAA-MM-GG]
@@ -130,7 +129,7 @@ const samplesQ = db.prepare('select * from workout_samples where workout_id = ? 
 const routeQ = db.prepare('select * from route_points where workout_id = ? order by timestamp');
 const zonesQ = db.prepare('select zone_index, upper_bound_bpm, seconds from workout_hr_zones where workout_id = ? order by zone_index');
 
-const csv = [['data_ora_locale', 'tipo', 'distanza_km', 'durata_totale', 'tempo_in_movimento', 'passo_medio_min_km', 'calorie_kcal', 'fc_media', 'fc_max', 'fc_min', 'passi', 'cadenza_media_spm', 'falcata_cm', 'vo2max', 'carico_allenamento', 'effetto_aerobico', 'effetto_anaerobico', 'dislivello_positivo_m', 'gps', 'campioni_fc', 'secondi_zone_fc_1-5', 'file_fit']];
+const csv = [['data_ora_locale', 'tipo', 'distanza_km', 'durata_totale', 'tempo_in_movimento', 'passo_medio_min_km', 'calorie_kcal', 'fc_media', 'fc_max', 'fc_min', 'cadenza_media_spm', 'falcata_cm', 'vo2max', 'carico_allenamento', 'effetto_aerobico', 'effetto_anaerobico', 'dislivello_positivo_m', 'gps', 'campioni_fc', 'secondi_zone_fc_1-5', 'file_fit']];
 const hms = (s) => s == null ? '' : `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 let gpsCount = 0, hrCount = 0;
 const byType = {};
@@ -188,42 +187,22 @@ for (const w of workouts) {
   csv.push([new Date(w.start_time).toLocaleString('sv-SE', { timeZone: TZ }), label,
     w.distance_meters != null ? (w.distance_meters / 1000).toFixed(2).replace('.', ',') : '', hms(elapsed), hms(w.moving_seconds),
     pace ? `${Math.floor(pace)}:${String(Math.round((pace % 1) * 60)).padStart(2, '0')}` : '', w.calories ?? '', w.avg_hr ?? '', w.max_hr ?? '', w.min_hr ?? '',
-    w.total_steps ?? '', w.avg_cadence_spm ?? '', w.avg_stride_cm ?? '', w.vo2max ?? '', w.training_load ?? '',
+    w.avg_cadence_spm ?? '', w.avg_stride_cm ?? '', w.vo2max ?? '', w.training_load ?? '',
     w.training_effect != null ? String(w.training_effect).replace('.', ',') : '', w.anaerobic_training_effect != null ? String(w.anaerobic_training_effect).replace('.', ',') : '',
     w.elevation_gain_m ?? '', route.length ? 'sì' : 'no', recList.filter((r) => r.hr != null).length, zones, file]);
 }
 const csvText = (rows) => '﻿' + rows.map((r) => r.map((v) => /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(';')).join('\r\n');
 writeFileSync(join(OUT, 'riepilogo_allenamenti.csv'), csvText(csv));
 
-// ---------- passi giornalieri ----------
-// Per ogni giorno si preferisce il valore "user_fused" (unione dei dispositivi), poi il più alto
-const rows = db.prepare(`select date, metric, value, source_scope from daily_metrics
-  where metric in ('steps','distance','active_calories','step_goal') order by date`).all().filter((r) => inRange(r.date));
-const days = new Map();
-for (const r of rows) {
-  const d = days.get(r.date) ?? {}; const cur = d[r.metric];
-  const better = !cur || (r.source_scope === 'user_fused' && cur.s !== 'user_fused') || (r.source_scope === cur.s && r.value > cur.v);
-  if (better) d[r.metric] = { v: r.value, s: r.source_scope };
-  days.set(r.date, d);
-}
-const steps = [['data', 'passi', 'distanza_km', 'calorie_attive_kcal', 'obiettivo_passi']];
-for (const [date, d] of [...days].sort()) {
-  if (!d.steps) continue;
-  steps.push([date, Math.round(d.steps.v), d.distance ? (d.distance.v / 1000).toFixed(2).replace('.', ',') : '',
-    d.active_calories ? Math.round(d.active_calories.v) : '', d.step_goal ? Math.round(d.step_goal.v) : '']);
-}
-writeFileSync(join(OUT, 'passi_giornalieri.csv'), csvText(steps));
-
 db.close();
 rmSync(COPY, { recursive: true, force: true });
 
 // ---------- riepilogo ----------
 const firstWorkout = workouts.length ? localDate(workouts[0].start_time) : null;
-const firstSteps = steps.length > 1 ? steps[1][0] : null;
-const oldest = [firstWorkout, firstSteps].filter(Boolean).sort()[0];
 console.log(`Cartella: ${OUT}`);
 console.log(`Allenamenti: ${workouts.length} file .fit (${Object.entries(byType).map(([k, n]) => `${k} ${n}`).join(', ')})`);
 console.log(`  con percorso GPS: ${gpsCount}, con battito: ${hrCount}, km totali: ${(workouts.reduce((s, w) => s + (w.distance_meters ?? 0), 0) / 1000).toFixed(1)}`);
-if (firstWorkout) console.log(`  dal ${firstWorkout} al ${localDate(workouts.at(-1).start_time)}`);
-console.log(`Passi: ${steps.length - 1} giorni${firstSteps ? `, dal ${firstSteps} al ${steps.at(-1)[0]}` : ''}`);
-if (oldest) console.log(`\nData più vecchia dei tuoi dati: ${oldest}. Per il trucco della data in Samsung Health imposta il telefono a questa data (o prima).`);
+if (firstWorkout) {
+  console.log(`  dal ${firstWorkout} al ${localDate(workouts.at(-1).start_time)}`);
+  console.log(`\nData del primo allenamento: ${firstWorkout}. Per il trucco della data in Samsung Health imposta il telefono a questa data (o prima).`);
+}
