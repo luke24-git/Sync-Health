@@ -1,4 +1,4 @@
-<p align="center"><img src="grafica/icona.svg" width="120" alt="Icona di Sync-Train: un omino che corre"></p>
+<p align="center"><img src="grafica/icona.svg" width="120" alt="Icona di Sync-Train: un manubrio con le frecce del sync"></p>
 
 # Sync-Train
 
