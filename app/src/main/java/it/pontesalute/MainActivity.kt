@@ -543,7 +543,9 @@ class MainActivity : ComponentActivity() {
 
                 // 2. Samsung Health legge da Health Connect
                 Step("2", "Collega Samsung Health", samsung, if (samsung) null else
-                    "Si apre la pagina di Samsung Health in Health Connect: attiva «Consenti tutto».") {
+                    "Premi il pulsante: si apre Health Connect sulla pagina di Samsung Health (in alto c'è il suo " +
+                        "logo, non quello di Sync-Health). Attiva «Consenti tutto»: tra i dati che può leggere " +
+                        "devono essere accesi almeno Esercizio fisico e Passi.") {
                     if (!samsung) Button(onClick = ::openSamsungPermissions, enabled = hcOk) { Text("Apri l'impostazione") }
                 }
 
@@ -598,25 +600,10 @@ class MainActivity : ComponentActivity() {
                         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                     }
                     error?.let { Text(it, fontSize = 13.sp, color = Bad) }
-                    if (skippedOther || copyAnyway) {
-                        Row(
-                            Modifier.fillMaxWidth().toggleable(
-                                value = copyAnyway, enabled = busy == null, onValueChange = { copyAnyway = it },
-                            ),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(checked = copyAnyway, onCheckedChange = null, enabled = busy == null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                "Copia anche quelli che un'altra app ha già alla stessa ora, poi premi di nuovo " +
-                                    "Copia (in Samsung Health potresti vederli due volte)",
-                                fontSize = 13.sp,
-                            )
-                        }
-                    }
                     if (result != null) {
                         Text(
-                            "Samsung Health prende i dati quando lo apri. Ricopiare gli stessi file non crea doppioni.",
+                            "I dati sono in Health Connect: Samsung Health li prende quando lo apri, a volte dopo " +
+                                "qualche ora. Ricopiare gli stessi file non crea doppioni.",
                             fontSize = 13.sp, color = Muted,
                         )
                         OutlinedButton(onClick = { openApp(Apps.SAMSUNG_HEALTH) }) { Text("Apri Samsung Health") }
