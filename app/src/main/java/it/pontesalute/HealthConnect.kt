@@ -221,6 +221,21 @@ class HealthConnectWriter(context: Context) {
         client.insertRecords(records)
     }
 
+    /** Toglie un allenamento scritto da Sync-Health, con distanza, calorie, dislivello e battito. */
+    suspend fun deleteOwn(session: ExerciseSessionRecord) {
+        val sessionId = session.metadata.clientRecordId
+        val key = sessionId?.removeSuffix("-session")
+        if (key == null || key == sessionId) {
+            client.deleteRecords(ExerciseSessionRecord::class, listOf(session.metadata.id), emptyList())
+            return
+        }
+        client.deleteRecords(ExerciseSessionRecord::class, emptyList(), listOf(sessionId))
+        client.deleteRecords(DistanceRecord::class, emptyList(), listOf("$key-distance"))
+        client.deleteRecords(TotalCaloriesBurnedRecord::class, emptyList(), listOf("$key-calories"))
+        client.deleteRecords(ElevationGainedRecord::class, emptyList(), listOf("$key-elevation"))
+        client.deleteRecords(HeartRateRecord::class, emptyList(), listOf("$key-heartrate"))
+    }
+
     /**
      * Scrive misure di un tipo (passi, battito, peso…). Ogni record ha un ID legato al tipo e al
      * momento: riscriverlo lo aggiorna invece di duplicarlo. Restituisce quanti record ha scritto.
@@ -586,9 +601,16 @@ class HealthConnectReader(context: Context, private val granted: Set<String>) {
      * da questa ma da un'altra sorgente): nome dell'app che l'ha scritto, null se non c'è.
      */
     suspend fun existingWorkout(w: Workout): String? {
+        val clash = clash(w) ?: return null
+        val pkg = clash.metadata.dataOrigin.packageName
+        return if (pkg == ownPackage) "da un'altra sincronizzazione" else "da ${Apps.name(pkg)}"
+    }
+
+    /** Un allenamento già in Health Connect alla stessa ora (escluso lo stesso, che si riscrive). */
+    suspend fun clash(w: Workout): ExerciseSessionRecord? {
         if (!canRead(DataType.WORKOUTS)) return null
         val myId = "${w.key}-session"
-        val clash = readAll(
+        return readAll(
             ExerciseSessionRecord::class,
             TimeRangeFilter.between(w.start.minusSeconds(6 * 3600), w.end.plusSeconds(3600)), emptySet(),
         ).firstOrNull { s ->
@@ -596,9 +618,17 @@ class HealthConnectReader(context: Context, private val granted: Set<String>) {
             val overlap = Duration.between(maxOf(s.startTime, w.start), minOf(s.endTime, w.end)).seconds
             val shorter = min(Duration.between(s.startTime, s.endTime).seconds, w.elapsedSec).coerceAtLeast(1)
             abs(Duration.between(s.startTime, w.start).seconds) <= 120 || overlap >= max(60L, shorter / 2)
-        } ?: return null
-        val pkg = clash.metadata.dataOrigin.packageName
-        return if (pkg == ownPackage) "da un'altra sincronizzazione" else "da ${Apps.name(pkg)}"
+        }
+    }
+
+    fun isMine(s: ExerciseSessionRecord) = s.metadata.dataOrigin.packageName == ownPackage
+
+    /** Quanto è completo un allenamento già scritto: 2 per il percorso GPS, 1 per il battito. */
+    suspend fun richness(s: ExerciseSessionRecord): Int {
+        val route = if (s.exerciseRouteResult is ExerciseRouteResult.Data) 2 else 0
+        val hr = readAll(HeartRateRecord::class, TimeRangeFilter.between(s.startTime, s.endTime), setOf(s.metadata.dataOrigin))
+            .any { r -> r.samples.isNotEmpty() }
+        return route + if (hr) 1 else 0
     }
 
     suspend fun toWorkout(s: ExerciseSessionRecord): Workout {

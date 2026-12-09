@@ -64,6 +64,9 @@ class MainActivity : ComponentActivity() {
     private var apple by mutableStateOf(false)
     private var needPassword by mutableStateOf(false)
     private var password by mutableStateOf("")
+    /** Copiare anche gli allenamenti che un'altra app ha già scritto alla stessa ora. */
+    private var copyAnyway by mutableStateOf(false)
+    private var skippedOther by mutableStateOf(false)
     private var found by mutableStateOf<List<AppleHealth.Found>?>(null)
     private val chosen = mutableStateMapOf<String, Boolean>()
     /** Cosa sta facendo l'app (null = niente). */
@@ -275,6 +278,8 @@ class MainActivity : ComponentActivity() {
         chosen.clear()
         list.map { it.source }.distinct().forEach { chosen[it] = true }
         found = list
+        copyAnyway = false
+        skippedOther = false
         if (list.isEmpty()) error = if (apple || files.isEmpty()) "Nel file non ci sono allenamenti." else
             "Nel file non ho trovato allenamenti. File letti:\n" + files.take(12).joinToString("\n") +
                 "\nFai uno screenshot di questa pagina: serve per riconoscere il formato."
@@ -292,6 +297,7 @@ class MainActivity : ComponentActivity() {
             }
             result = null
             error = null
+            skippedOther = false
             try {
                 progress = 0f
                 val full = if (apple) {
@@ -301,16 +307,32 @@ class MainActivity : ComponentActivity() {
                 val writer = HealthConnectWriter(this@MainActivity)
                 val reader = HealthConnectReader(this@MainActivity, g)
                 var written = 0
+                var replaced = 0
                 var skipped = 0
                 var failed = 0
                 var lastError: String? = null
+                val skippedFrom = linkedSetOf<String>()
                 for ((i, w) in full.withIndex()) {
                     showBusy("Copia in Health Connect: ${i + 1} di ${full.size}")
                     progress = (i + 1f) / full.size
                     var attempt = 0
                     while (true) {
                         try {
-                            if (reader.existingWorkout(w) != null) skipped++ else { writer.write(w); written++ }
+                            val old = reader.clash(w)
+                            val richness = (if (w.route.size >= 2) 2 else 0) + (if (w.heartRate.isNotEmpty()) 1 else 0)
+                            when {
+                                old == null -> { writer.write(w); written++ }
+                                // Già copiato da Sync-Health con meno dati (per esempio dallo zip di Zepp): si sostituisce
+                                reader.isMine(old) && richness > reader.richness(old) -> {
+                                    writer.deleteOwn(old); writer.write(w); replaced++
+                                }
+                                !reader.isMine(old) && copyAnyway -> { writer.write(w); written++ }
+                                else -> {
+                                    skipped++
+                                    skippedFrom += if (reader.isMine(old)) "Sync-Health" else Apps.name(old.metadata.dataOrigin.packageName)
+                                    if (!reader.isMine(old)) skippedOther = true
+                                }
+                            }
                             break
                         } catch (e: Exception) {
                             if (e is CancellationException) throw e
@@ -328,8 +350,17 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 result = buildString {
-                    append(if (written == 1) "Copiato 1 allenamento in Health Connect." else "Copiati $written allenamenti in Health Connect.")
-                    if (skipped > 0) append(if (skipped == 1) " 1 era già presente ed è stato saltato." else " $skipped erano già presenti e sono stati saltati.")
+                    if (written > 0 || replaced == 0) append(if (written == 1) "Copiato 1 allenamento in Health Connect." else "Copiati $written allenamenti in Health Connect.")
+                    if (replaced > 0) append(
+                        (if (written > 0) " " else "") +
+                            if (replaced == 1) "1 allenamento c'era già con meno dati ed è stato sostituito con quello completo."
+                            else "$replaced allenamenti c'erano già con meno dati e sono stati sostituiti con quelli completi."
+                    )
+                    if (skipped > 0) append(
+                        (if (skipped == 1) " 1 era già presente" else " $skipped erano già presenti") +
+                            " (da ${skippedFrom.joinToString(", ")})" +
+                            (if (skipped == 1) " ed è stato saltato." else " e sono stati saltati.")
+                    )
                     if (failed > 0) append(if (failed == 1) " 1 non è stato scritto ($lastError)." else " $failed non sono stati scritti ($lastError).")
                 }
             } catch (e: Exception) {
@@ -462,6 +493,22 @@ class MainActivity : ComponentActivity() {
                         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                     }
                     error?.let { Text(it, fontSize = 13.sp, color = Bad) }
+                    if (skippedOther || copyAnyway) {
+                        Row(
+                            Modifier.fillMaxWidth().toggleable(
+                                value = copyAnyway, enabled = busy == null, onValueChange = { copyAnyway = it },
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = copyAnyway, onCheckedChange = null, enabled = busy == null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                "Copia anche quelli che un'altra app ha già alla stessa ora, poi premi di nuovo " +
+                                    "Copia (in Samsung Health potresti vederli due volte)",
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
                     if (result != null) {
                         Text(
                             "Apri Samsung Health: prende gli allenamenti da Health Connect quando si apre. Per quelli " +

@@ -48,7 +48,7 @@ class FitRealeTest {
         return c
     }
 
-    private fun build(): ByteArray {
+    private fun build(start: Instant = this.start): ByteArray {
         val e = Enc()
         val fitStart = start.epochSecond - 631_065_600L
         fun semi(deg: Double) = (deg * 2147483648.0 / 180.0).toLong()
@@ -141,6 +141,7 @@ class FitRealeTest {
     /** Con FIT_ESEMPIO=percorso salva lì il file, da provare sul telefono. */
     @Test
     fun esempioPerIlTelefono() {
-        System.getenv("FIT_ESEMPIO")?.let { File(it).writeBytes(build()) }
+        val at = System.getenv("FIT_INIZIO")?.let { Instant.parse(it) } ?: start
+        System.getenv("FIT_ESEMPIO")?.let { File(it).writeBytes(build(at)) }
     }
 }
