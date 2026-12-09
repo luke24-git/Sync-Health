@@ -1,20 +1,27 @@
 # Sync-Health
 
-App Android gratuita che fa una sola cosa: portare in **Samsung Health** gli allenamenti di
-**Zepp**, anche se Zepp lo usi sull'iPhone. Non servono account, abbonamenti né l'app Salute.
+App Android gratuita che fa una sola cosa: portare in **Samsung Health** gli allenamenti e i passi
+di **Zepp** (o di altri orologi), anche se Zepp lo usi sull'iPhone. Non servono account,
+abbonamenti né l'app Salute.
 
 ## Come funziona
 
-Zepp può mandarti **tutti i tuoi dati in un solo file .zip**, protetto da una password che ti
-mostra. Sync-Health, sul telefono Android, apre quel file con la password e scrive tutti gli
-allenamenti in **Health Connect**, da cui Samsung Health li prende.
+Sync-Health legge i tuoi file sul telefono Android e scrive allenamenti e passi in **Health
+Connect**, da cui Samsung Health li prende. Legge:
 
-Per ogni allenamento vengono copiati tipo di sport, orari, durata, distanza e calorie. Il file di
-Zepp non contiene percorso GPS né battito degli allenamenti. Gli allenamenti già presenti non
-vengono doppiati, quindi si può ripetere l'importazione con un'esportazione più recente.
+- **file di singoli allenamenti**: **.fit**, **.gpx**, **.tcx** (anche compressi **.gz**). Hanno
+  tutto: sport, orari, durata, distanza, calorie e, se il file li contiene, **percorso GPS**,
+  **battito** e dislivello;
+- **passi in .csv**, anche con una riga per giorno (per esempio `data;passi`). Il tipo di dati si
+  riconosce dal nome del file: `passi_….csv` o `steps_….csv` (e allo stesso modo `peso_…`,
+  `distanza_…`…);
+- lo **zip con tutti i dati di Zepp** (protetto da password), che però ha solo il riepilogo di ogni
+  allenamento, senza GPS né battito;
+- l'esportazione di **Salute** di Apple.
 
-Sync-Health legge anche l'esportazione di Salute di Apple, se preferisci quella strada: in quel
-caso copia anche battito e percorso GPS.
+Gli allenamenti già presenti non vengono doppiati: ricopiare gli stessi file li riscrive invece di
+duplicarli. Per i passi si saltano i giorni che un'altra app (per esempio il telefono) ha già
+scritto, così Samsung Health non li somma due volte.
 
 ## Installazione
 
@@ -25,44 +32,80 @@ Store (l'app te la propone); da Android 14 è già nel sistema.
 
 ## I passi
 
-L'app mostra sei passi, con un segno ✓ quando sono a posto:
+L'app ha tre riquadri; il numero diventa una ✓ verde quando il passo è fatto.
 
-1. **Health Connect**: presente sul telefono, oppure da installare.
-2. **Permessi**: premi **Consenti** e consenti tutto, anche l'accesso ai dati passati.
-3. **Samsung Health collegato a Health Connect**: in Samsung Health apri **Impostazioni → Health
-   Connect** e consenti la lettura dei dati, in particolare degli allenamenti. Samsung chiede anche
-   la sincronizzazione con Samsung Cloud attiva.
-4. **Sull'iPhone, chiedi i tuoi dati a Zepp**: in Zepp apri **Profilo → Impostazioni → Account →
-   Esporta dati** (il nome può cambiare un po' tra le versioni). Zepp mostra una **password**:
-   annotala. Il file viene preparato sui server di Zepp e il link arriva per email, a volte dopo
-   qualche ora o qualche giorno: controlla anche lo spam. Non serve esportare gli allenamenti uno
-   alla volta.
-5. **Scarica il file su questo telefono**: apri l'email di Zepp sul telefono Android e scarica il
-   file .zip. Non serve estrarlo.
-6. **Copia in Samsung Health**: in Sync-Health premi **Scegli il file**, scegli lo zip di Zepp, scrivi la password
-   e premi **Apri il file**. L'app mostra quanti allenamenti ha trovato; premi **Copia in Samsung
-   Health**. Poi apri Samsung Health: prende gli allenamenti da Health Connect quando si apre.
+1. **Consenti l'accesso**: premi **Consenti** e consenti tutto. Così Sync-Health può scrivere in
+   Health Connect.
+2. **Collega Samsung Health**: premi **Apri l'impostazione**. Si apre Health Connect sulla pagina
+   di **Samsung Health** (in alto c'è il suo logo, non quello di Sync-Health): attiva **Consenti
+   tutto**. Tra i dati che può leggere devono essere accesi almeno **Esercizio fisico** e **Passi**.
+   Se Samsung Health deve leggere dati più vecchi di un mese, leggi
+   [il trucco della data](#samsung-health-vede-solo-lultimo-mese-il-trucco-della-data).
+3. **Copia i file**: premi **Cartella** e scegli la cartella con i file (Android non lascia
+   scegliere la cartella Download intera: usa una sua sottocartella), oppure **File** per sceglierne
+   alcuni o lo zip di Zepp. L'app mostra cosa ha trovato; premi **Copia in Samsung Health**. Poi
+   apri Samsung Health: prende i dati da Health Connect quando si apre, a volte dopo qualche minuto.
 
-Se l'app non trova allenamenti nel file, mostra l'elenco dei file che ha letto con le loro
-intestazioni: fai uno screenshot e apri una segnalazione, così si può riconoscere il formato.
+Non hai ancora i file? Nell'app Zepp: **Profilo → Impostazioni → Account → Esporta dati**. Zepp
+mostra una **password** (annotala) e manda il link al file .zip per email, a volte dopo ore o
+giorni: controlla anche lo spam.
 
-## Singoli allenamenti: .fit, .gpx, .tcx
+## Samsung Health vede solo l'ultimo mese? Il trucco della data
 
-Al passo 6 puoi scegliere anche uno o più file di singoli allenamenti invece dello zip: **.fit**,
-**.gpx**, **.tcx** (anche compressi **.gz**). Nel selettore tieni premuto il primo file e tocca gli
-altri per sceglierne più di uno. Questi file hanno tutto l'allenamento: oltre a sport, orari,
-durata, distanza e calorie anche **percorso GPS**, **battito** e dislivello, se il file li contiene.
+Health Connect lascia leggere a un'app solo i dati **fino a 30 giorni prima** del momento in cui le
+hai dato i permessi. Per quelli più vecchi l'app deve chiedere il permesso **"Accesso ai dati
+passati"**, e Samsung Health (provato con la versione 7.1.4) non lo chiede. Si vede in fondo alla
+pagina di Samsung Health in Health Connect:
+
+> Samsung Health può leggere i dati aggiunti dopo il giorno 9 novembre 2026
+
+Così Samsung Health prende solo gli allenamenti dell'ultimo mese, anche se in Health Connect ci
+sono tutti.
+
+Health Connect calcola quella data **dall'orologio del telefono nel momento in cui concedi i
+permessi**. Quindi basta ridare i permessi a Samsung Health con la data del telefono spostata
+indietro:
+
+1. **Chiudi Samsung Health** (Impostazioni → App → Samsung Health → **Arresto forzato**), così non
+   scrive nulla mentre la data è sbagliata.
+2. Impostazioni → **Gestione generale → Data e ora**: spegni **Data e ora automatiche** e imposta
+   una data **un mese prima del tuo allenamento più vecchio** (per allenamenti dal 12 gennaio 2024,
+   per esempio il 5 gennaio 2024 va bene: la finestra parte dal 6 dicembre 2023).
+3. In Sync-Health premi **Apri l'impostazione** (o apri Health Connect → Samsung Health): **spegni
+   "Consenti tutto"**, e se chiede di eliminare anche i dati rispondi **no**; poi **riaccendilo**.
+4. Torna in **Data e ora** e riaccendi **Data e ora automatiche**.
+5. In fondo alla pagina di Samsung Health in Health Connect ora c'è la data vecchia ("…dopo il
+   giorno 6 dicembre 2023"): resta anche con la data giusta.
+6. In Sync-Health scegli di nuovo la cartella e premi **Copia in Samsung Health**: gli allenamenti
+   vengono riscritti, così Samsung Health li legge come nuovi. Poi apri Samsung Health.
+
+Provato a dicembre 2026 su un Galaxy A54 con Samsung Health 7.1.4: dopo il trucco Samsung Health ha
+mostrato tutti i 199 allenamenti dal 2024 al 2026 (95, 56 e 48 per anno, come i file).
+
+La data si può cambiare anche dal PC con il debug USB (i permessi in Health Connect vanno comunque
+toccati a mano sul telefono, perché Health Connect non accetta tocchi simulati):
+
+```powershell
+adb shell am force-stop com.sec.android.app.shealth
+adb shell settings put global auto_time 0
+adb shell cmd alarm set-time 1704456000000   # 5 gennaio 2024, 12:00 UTC
+# ora, sul telefono: spegni e riaccendi "Consenti tutto" per Samsung Health in Health Connect
+adb shell settings put global auto_time 1
+```
+
+Con la data sbagliata, per un minuto alcune app (banca, notifiche) possono lamentarsi: tornano a
+posto appena la data è di nuovo automatica.
 
 ## Limiti
 
-- Il formato del file di Zepp non è documentato: Sync-Health riconosce le colonne dalle
-  intestazioni (tipo, inizio, durata, distanza, calorie). Se Zepp lo cambia, va aggiornata l'app.
 - Samsung Health decide quali dati prendere da Health Connect e può cambiare da una versione
   all'altra ([FAQ Samsung](https://developer.samsung.com/health/health-connect-faq.html)).
-- Gli allenamenti nuovi non arrivano da soli: chiedi di nuovo i dati a Zepp e ripeti
-  l'importazione.
-- Il passo 3 risulta a posto quando Samsung Health ha scritto qualcosa in Health Connect: è il
-  modo con cui Sync-Health capisce che è collegato.
+- Gli allenamenti nuovi non arrivano da soli: ricopia i file nuovi (o tutta la cartella, i già
+  copiati non vengono doppiati).
+- Il passo 2 risulta a posto quando Samsung Health ha scritto qualcosa in Health Connect: è il modo
+  con cui Sync-Health capisce che è collegato.
+- Il formato dello zip di Zepp non è documentato: Sync-Health riconosce le colonne dalle
+  intestazioni. Se Zepp lo cambia, va aggiornata l'app.
 
 ## Togliere quello che è stato copiato
 
