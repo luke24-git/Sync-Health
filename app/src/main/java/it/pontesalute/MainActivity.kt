@@ -2,6 +2,7 @@ package it.pontesalute
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
@@ -14,6 +15,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -51,7 +53,7 @@ private val Ok = Color(0xFF15803D)
 private val Bad = Color(0xFFB91C1C)
 private val DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
-/** Un file CSV letto: passi, battito, pesoâ€¦ ([type] dal nome del file). */
+/** Un file CSV letto: passi, battito, peso… ([type] dal nome del file). */
 private class CsvFile(val name: String, val type: DataType, val samples: List<Sample>) {
     /** Una riga per giorno (come i totali giornalieri dei passi). */
     val daily = samples.all { Duration.between(it.start, it.end).toHours() in 23..25 }
@@ -71,11 +73,11 @@ class MainActivity : ComponentActivity() {
     /** App che hanno scritto in Health Connect (null = non ancora controllato). */
     private var apps by mutableStateOf<Map<String, Set<DataType>>?>(null)
 
-    /** Il file Ã¨ l'esportazione di Salute di Apple invece che quella di Zepp. */
+    /** Il file è l'esportazione di Salute di Apple invece che quella di Zepp. */
     private var apple by mutableStateOf(false)
     private var needPassword by mutableStateOf(false)
     private var password by mutableStateOf("")
-    /** Copiare anche gli allenamenti che un'altra app ha giÃ  scritto alla stessa ora. */
+    /** Copiare anche gli allenamenti che un'altra app ha già scritto alla stessa ora. */
     private var copyAnyway by mutableStateOf(false)
     private var skippedOther by mutableStateOf(false)
     private var found by mutableStateOf<List<AppleHealth.Found>?>(null)
@@ -84,7 +86,7 @@ class MainActivity : ComponentActivity() {
     /** File CSV che non si sa a che dati corrispondono (per esempio un riepilogo). */
     private var ignored by mutableStateOf<List<String>>(emptyList())
     private var showZeppHelp by mutableStateOf(false)
-    /** Fonte degli allenamenti oppure "csv:<nome file>" â†’ da copiare. */
+    /** Fonte degli allenamenti oppure "csv:<nome file>" → da copiare. */
     private val chosen = mutableStateMapOf<String, Boolean>()
     /** Cosa sta facendo l'app (null = niente). */
     private var busy by mutableStateOf<String?>(null)
@@ -106,7 +108,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // Le sincronizzazioni delle versioni precedenti non servono piÃ¹.
+        // Le sincronizzazioni delle versioni precedenti non servono più.
         WorkManager.getInstance(this).cancelAllWork()
         setContent {
             MaterialTheme(
@@ -163,6 +165,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Apre Health Connect proprio sulla pagina dei permessi di Samsung Health, dove si attiva
+     * "Consenti tutto". Se il telefono non la offre, apre le impostazioni di Health Connect.
+     */
+    private fun openSamsungPermissions() {
+        val pkg = Apps.SAMSUNG_HEALTH
+        val tries = buildList {
+            if (Build.VERSION.SDK_INT >= 34) add(Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS").putExtra(Intent.EXTRA_PACKAGE_NAME, pkg))
+            add(Intent("androidx.health.ACTION_MANAGE_HEALTH_PERMISSIONS").setPackage("com.google.android.apps.healthdata").putExtra(Intent.EXTRA_PACKAGE_NAME, pkg))
+            add(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS))
+        }
+        for (i in tries) {
+            if (runCatching { startActivity(i) }.isSuccess) return
+        }
+        openApp(pkg)
+    }
+
     private fun installHealthConnect() {
         runCatching {
             startActivity(
@@ -215,7 +234,7 @@ class MainActivity : ComponentActivity() {
         needPassword = false
     }
 
-    /** Uno zip (esportazione di Zepp o di Salute) oppure uno o piÃ¹ file di allenamento e CSV. */
+    /** Uno zip (esportazione di Zepp o di Salute) oppure uno o più file di allenamento e CSV. */
     private fun pick(uris: List<Uri>) {
         val names = uris.map { displayName(it) }
         if (names.all(::usable)) readFiles(uris.zip(names))
@@ -230,7 +249,7 @@ class MainActivity : ComponentActivity() {
     private fun readFolder(tree: Uri) {
         reset()
         lifecycleScope.launch {
-            showBusy("Ricerca dei file nella cartellaâ€¦")
+            showBusy("Ricerca dei file nella cartella…")
             val files = withContext(Dispatchers.IO) {
                 val out = mutableListOf<Pair<Uri, String>>()
                 val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
@@ -257,13 +276,13 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Legge i singoli file: gli allenamenti hanno tutto, percorso GPS e battito compresi; i CSV
-     * contengono passi o altri dati, riconosciuti dal nome (passi_â€¦.csv, peso_â€¦.csvâ€¦).
+     * contengono passi o altri dati, riconosciuti dal nome (passi_….csv, peso_….csv…).
      */
     private fun readFiles(files: List<Pair<Uri, String>>) {
         reset()
         apple = false
         lifecycleScope.launch {
-            showBusy("Lettura dei fileâ€¦")
+            showBusy("Lettura dei file…")
             val list = mutableListOf<AppleHealth.Found>()
             val csv = mutableListOf<CsvFile>()
             val unknown = mutableListOf<String>()
@@ -309,7 +328,7 @@ class MainActivity : ComponentActivity() {
         reset()
         password = ""
         lifecycleScope.launch {
-            showBusy("Lettura del fileâ€¦")
+            showBusy("Lettura del file…")
             progress = 0f
             try {
                 withContext(Dispatchers.IO) {
@@ -338,13 +357,13 @@ class MainActivity : ComponentActivity() {
     private fun unlock() {
         error = null
         lifecycleScope.launch {
-            showBusy("Apertura del fileâ€¦")
+            showBusy("Apertura del file…")
             try {
                 val r = withContext(Dispatchers.IO) { ZeppExport.read(imported, password.trim()) }
                 needPassword = false
                 show(r.workouts, r.files)
             } catch (e: ZeppExport.WrongPassword) {
-                error = "Password sbagliata. Usa quella che Zepp ha mostrato quando hai chiesto l'esportazione (Ã¨ anche nell'email)."
+                error = "Password sbagliata. Usa quella che Zepp ha mostrato quando hai chiesto l'esportazione (è anche nell'email)."
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 error = "Non riesco ad aprire il file: controlla la password (${e.message ?: e.javaClass.simpleName})."
@@ -361,7 +380,7 @@ class MainActivity : ComponentActivity() {
         csvFiles = csv
         copyAnyway = false
         skippedOther = false
-        if (list.isEmpty() && csv.isEmpty()) error = if (apple || files.isEmpty()) "Nei file scelti non ci sono allenamenti nÃ© dati." else
+        if (list.isEmpty() && csv.isEmpty()) error = if (apple || files.isEmpty()) "Nei file scelti non ci sono allenamenti né dati." else
             "Nel file non ho trovato allenamenti. File letti:\n" + files.take(12).joinToString("\n") +
                 "\nFai uno screenshot di questa pagina: serve per riconoscere il formato."
     }
@@ -384,7 +403,7 @@ class MainActivity : ComponentActivity() {
             try {
                 progress = 0f
                 val full = if (list.isEmpty()) emptyList() else if (apple) {
-                    showBusy("Lettura di battito e percorsi GPSâ€¦")
+                    showBusy("Lettura di battito e percorsi GPS…")
                     withContext(Dispatchers.IO) { openFile { AppleHealth.details(it, list) } }
                 } else list.map { it.workout }
                 val writer = HealthConnectWriter(this@MainActivity)
@@ -405,7 +424,7 @@ class MainActivity : ComponentActivity() {
                             val richness = (if (w.route.size >= 2) 2 else 0) + (if (w.heartRate.isNotEmpty()) 1 else 0)
                             when {
                                 old == null -> { writer.write(w); written++ }
-                                // GiÃ  copiato da Sync-Health con meno dati (per esempio dallo zip di Zepp): si sostituisce
+                                // Già copiato da Sync-Health con meno dati (per esempio dallo zip di Zepp): si sostituisce
                                 reader.isMine(old) && richness > reader.richness(old) -> {
                                     writer.deleteOwn(old); writer.write(w); replaced++
                                 }
@@ -432,8 +451,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                // Dati dei CSV: si saltano i periodi che un'altra app ha giÃ  scritto (per esempio i passi
-                // contati dal telefono), cosÃ¬ Samsung Health non li somma due volte
+                // Dati dei CSV: si saltano i periodi che un'altra app ha già scritto (per esempio i passi
+                // contati dal telefono), così Samsung Health non li somma due volte
                 val csvLines = mutableListOf<String>()
                 for ((i, f) in csv.withIndex()) {
                     showBusy("Copia di ${f.type.label.lowercase()}: file ${i + 1} di ${csv.size}")
@@ -445,7 +464,7 @@ class MainActivity : ComponentActivity() {
                             val n = if (fresh.isEmpty()) 0 else writer.writeSamples(f.type, fresh)
                             val other = f.samples.size - n
                             csvLines += "${f.type.label}: copiati $n ${f.unit} su ${f.samples.size}" +
-                                if (other > 0) " (gli altri c'erano giÃ  o non erano validi, per esempio i giorni a zero)." else "."
+                                if (other > 0) " (gli altri c'erano già o non erano validi, per esempio i giorni a zero)." else "."
                             break
                         } catch (e: Exception) {
                             if (e is CancellationException) throw e
@@ -469,15 +488,15 @@ class MainActivity : ComponentActivity() {
                     if (written > 0 || replaced == 0) append(if (written == 1) "Copiato 1 allenamento in Health Connect." else "Copiati $written allenamenti in Health Connect.")
                     if (replaced > 0) append(
                         (if (written > 0) " " else "") +
-                            if (replaced == 1) "1 allenamento c'era giÃ  con meno dati ed Ã¨ stato sostituito con quello completo."
-                            else "$replaced allenamenti c'erano giÃ  con meno dati e sono stati sostituiti con quelli completi."
+                            if (replaced == 1) "1 allenamento c'era già con meno dati ed è stato sostituito con quello completo."
+                            else "$replaced allenamenti c'erano già con meno dati e sono stati sostituiti con quelli completi."
                     )
                     if (skipped > 0) append(
-                        (if (skipped == 1) " 1 era giÃ  presente" else " $skipped erano giÃ  presenti") +
+                        (if (skipped == 1) " 1 era già presente" else " $skipped erano già presenti") +
                             " (da ${skippedFrom.joinToString(", ")})" +
-                            (if (skipped == 1) " ed Ã¨ stato saltato." else " e sono stati saltati.")
+                            (if (skipped == 1) " ed è stato saltato." else " e sono stati saltati.")
                     )
-                    if (failed > 0) append(if (failed == 1) " 1 non Ã¨ stato scritto ($lastError)." else " $failed non sono stati scritti ($lastError).")
+                    if (failed > 0) append(if (failed == 1) " 1 non è stato scritto ($lastError)." else " $failed non sono stati scritti ($lastError).")
                     csvLines.forEach { append("\n").append(it) }
                 }
             } catch (e: Exception) {
@@ -503,24 +522,18 @@ class MainActivity : ComponentActivity() {
                 Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text("Zepp â†’ Samsung Health", fontSize = 24.sp, fontWeight = FontWeight.Medium)
-                Text(
-                    "Copia in Samsung Health i tuoi allenamenti e i passi, dai file sul telefono. " +
-                        "Gratis, senza account.",
-                    fontSize = 14.sp, color = Muted,
-                )
-                HorizontalDivider(color = Line)
+                Text("Sync-Health", fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+                Text("Porta allenamenti e passi in Samsung Health.", fontSize = 15.sp, color = Muted)
+                Spacer(Modifier.height(4.dp))
 
+                // 1. Sync-Health può scrivere in Health Connect
                 val ready = hcOk && permissionsOk
-                Step(
-                    "1", "Prepara il telefono", ready,
-                    when {
-                        hcStatus == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> "Serve l'app Health Connect"
-                        !hcOk -> "Questo telefono non supporta Health Connect"
-                        !permissionsOk -> "Consenti a Sync-Health di scrivere in Health Connect, da cui Samsung Health legge"
-                        else -> "Pronto"
-                    },
-                ) {
+                Step("1", "Consenti l'accesso", ready, if (ready) null else when {
+                    hcStatus == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED ->
+                        "Serve l'app Health Connect di Google: è lì che Samsung Health prende i dati."
+                    !hcOk -> "Questo telefono non supporta Health Connect."
+                    else -> "Permetti a Sync-Health di salvare i dati in Health Connect."
+                }) {
                     if (hcStatus == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED) {
                         Button(onClick = ::installHealthConnect) { Text("Installa Health Connect") }
                     } else if (hcOk && !permissionsOk) Button(onClick = { permissionLauncher.launch(neededPermissions()) }) {
@@ -528,31 +541,25 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                Step(
-                    "2", "Collega Samsung Health", samsung,
-                    when {
-                        samsung -> "Collegato"
-                        apps == null -> "Si controlla dopo il passo 1"
-                        else -> "In Samsung Health: menu â†’ Impostazioni â†’ Health Connect, poi consenti di leggere tutto"
-                    },
-                ) {
-                    if (!samsung) OutlinedButton(onClick = { openApp(Apps.SAMSUNG_HEALTH) }) { Text("Apri Samsung Health") }
+                // 2. Samsung Health legge da Health Connect
+                Step("2", "Collega Samsung Health", samsung, if (samsung) null else
+                    "Si apre la pagina di Samsung Health in Health Connect: attiva «Consenti tutto».") {
+                    if (!samsung) Button(onClick = ::openSamsungPermissions, enabled = hcOk) { Text("Apri l'impostazione") }
                 }
 
-                Step("3", "Scegli i file e copia", result != null && error == null, result ?: "Allenamenti .fit, .gpx o .tcx, passi in .csv, oppure lo zip di Zepp") {
+                // 3. File da copiare
+                Step("3", "Copia i file", result != null && error == null,
+                    if (list == null && csvFiles.isEmpty()) "Allenamenti .fit .gpx .tcx, passi .csv o lo zip di Zepp." else null) {
                     val working = busy != null
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { folderLauncher.launch(null) }, enabled = !working && hcOk) {
-                            Text("Scegli una cartella")
-                        }
-                        OutlinedButton(onClick = { fileLauncher.launch(arrayOf("*/*")) }, enabled = !working && hcOk) {
-                            Text("Scegli file")
-                        }
+                        Button(onClick = { folderLauncher.launch(null) }, enabled = !working && hcOk) { Text("Cartella") }
+                        OutlinedButton(onClick = { fileLauncher.launch(arrayOf("*/*")) }, enabled = !working && hcOk) { Text("File") }
                     }
                     if (list == null && csvFiles.isEmpty()) Text(
-                        "Android non lascia scegliere la cartella Download intera: metti i file in una sua sottocartella.",
+                        "La cartella Download intera non si può scegliere: usa una sua sottocartella.",
                         fontSize = 12.sp, color = Muted,
                     )
+                    result?.let { Text(it, fontSize = 14.sp, color = if (error == null) Ok else Muted) }
                     if (needPassword) {
                         OutlinedTextField(
                             value = password, onValueChange = { password = it }, singleLine = true,
@@ -568,12 +575,12 @@ class MainActivity : ComponentActivity() {
                             fontSize = 14.sp,
                         )
                         list.orEmpty().groupingBy { it.source }.eachCount().entries.sortedByDescending { it.value }.forEach { (src, n) ->
-                            Choice(src, "$src Â· $n " + if (n == 1) "allenamento" else "allenamenti", working)
+                            Choice(src, "$src · $n " + if (n == 1) "allenamento" else "allenamenti", working)
                         }
                         csv.forEach { f ->
                             val from = f.samples.first().start.atZone(ZoneId.systemDefault()).format(DAY)
                             val to = f.samples.last().start.atZone(ZoneId.systemDefault()).format(DAY)
-                            Choice("csv:${f.name}", "${f.type.label} Â· ${f.samples.size} ${f.unit}, dal $from al $to", working)
+                            Choice("csv:${f.name}", "${f.type.label} · ${f.samples.size} ${f.unit}, dal $from al $to", working)
                         }
                         Button(
                             onClick = ::copy, enabled = !working && permissionsOk && chosen.values.any { it },
@@ -582,7 +589,7 @@ class MainActivity : ComponentActivity() {
                         if (!permissionsOk) Text("Prima completa il passo 1.", fontSize = 13.sp, color = Bad)
                     }
                     if (ignored.isNotEmpty()) Text(
-                        "Non usati, perchÃ© dal nome non si capisce che dati contengono: " + ignored.take(3).joinToString(", ") +
+                        "Non usati, perché dal nome non si capisce che dati contengono: " + ignored.take(3).joinToString(", ") +
                             ". Per i passi il nome deve iniziare con passi_ o steps_.",
                         fontSize = 12.sp, color = Muted,
                     )
@@ -601,7 +608,7 @@ class MainActivity : ComponentActivity() {
                             Checkbox(checked = copyAnyway, onCheckedChange = null, enabled = busy == null)
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                "Copia anche quelli che un'altra app ha giÃ  alla stessa ora, poi premi di nuovo " +
+                                "Copia anche quelli che un'altra app ha già alla stessa ora, poi premi di nuovo " +
                                     "Copia (in Samsung Health potresti vederli due volte)",
                                 fontSize = 13.sp,
                             )
@@ -609,25 +616,22 @@ class MainActivity : ComponentActivity() {
                     }
                     if (result != null) {
                         Text(
-                            "Apri Samsung Health: prende i dati da Health Connect quando si apre. Se ricopi gli " +
-                                "stessi file non vengono doppiati.",
-                            fontSize = 13.sp,
+                            "Samsung Health prende i dati quando lo apri. Ricopiare gli stessi file non crea doppioni.",
+                            fontSize = 13.sp, color = Muted,
                         )
                         OutlinedButton(onClick = { openApp(Apps.SAMSUNG_HEALTH) }) { Text("Apri Samsung Health") }
                     }
                 }
 
-                HorizontalDivider(color = Line)
+                Spacer(Modifier.height(8.dp))
                 TextButton(onClick = { showZeppHelp = !showZeppHelp }, contentPadding = PaddingValues(0.dp)) {
-                    Text(if (showZeppHelp) "Non hai ancora i file? â–²" else "Non hai ancora i file? â–¼")
+                    Text(if (showZeppHelp) "Nascondi" else "Non hai ancora i file?")
                 }
                 if (showZeppHelp) Text(
-                    "Chiedili a Zepp: nell'app Zepp, Profilo â†’ Impostazioni â†’ Account â†’ Esporta dati. Zepp mostra " +
-                        "una password (annotala) e manda il link al file .zip per email, a volte dopo ore o giorni: " +
-                        "controlla anche lo spam. Scarica lo zip su questo telefono senza estrarlo e sceglilo con " +
-                        "Â«Scegli fileÂ».\n\nLo zip di Zepp ha il riepilogo di ogni allenamento (sport, orario, durata, " +
-                        "distanza, calorie), senza percorso GPS nÃ© battito; i file .fit, .gpx e .tcx li hanno. Samsung " +
-                        "Health decide quali dati prendere da Health Connect e puÃ² cambiare da una versione all'altra.",
+                    "Nell'app Zepp: Profilo, Impostazioni, Account, Esporta dati. Annota la password che ti mostra: " +
+                        "Zepp ti manda per email il link a un file .zip (anche dopo ore, guarda nello spam). " +
+                        "Scaricalo su questo telefono, senza estrarlo, e sceglilo con «File».\n\n" +
+                        "Lo zip ha solo il riepilogo degli allenamenti; i file .fit, .gpx e .tcx hanno anche percorso GPS e battito.",
                     fontSize = 13.sp, color = Muted,
                 )
             }
@@ -648,18 +652,24 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Step(n: String, title: String, done: Boolean, status: String, content: @Composable ColumnScope.() -> Unit) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    if (done) "âœ“" else n,
-                    color = if (done) Ok else MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold, fontSize = 18.sp,
-                )
-                Text(title, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+    private fun Step(n: String, title: String, done: Boolean, hint: String?, content: @Composable ColumnScope.() -> Unit) {
+        Surface(shape = MaterialTheme.shapes.large, color = Color(0xFFF5F6F8), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Cerchio con il numero, verde con la spunta quando il passo è fatto
+                    Surface(
+                        shape = CircleShape, color = if (done) Ok else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(if (done) "✓" else n, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        }
+                    }
+                    Text(title, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                }
+                hint?.let { Text(it, fontSize = 14.sp, color = Muted) }
+                content()
             }
-            Text(status, fontSize = 13.sp, color = if (done) Ok else Muted)
-            content()
         }
     }
 }
