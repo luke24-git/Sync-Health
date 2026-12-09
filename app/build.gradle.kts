@@ -21,8 +21,8 @@ android {
         applicationId = "it.pontesalute"
         minSdk = 28
         targetSdk = 36
-        versionCode = 20
-        versionName = "3.8"
+        versionCode = 21
+        versionName = "3.9"
         for (s in listOf("STRAVA", "OURA", "POLAR", "WITHINGS")) {
             buildConfigField("String", "${s}_ID", chiave("${s.lowercase()}.client_id"))
             buildConfigField("String", "${s}_SECRET", chiave("${s.lowercase()}.client_secret"))

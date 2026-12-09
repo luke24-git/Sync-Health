@@ -157,6 +157,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Vero se Samsung Health chiede il permesso di leggere i passi da Health Connect.
+     * La versione 7.1.4 non lo chiede: i passi copiati restano in Health Connect ma Samsung Health non li mostra.
+     */
+    private fun samsungReadsSteps(): Boolean = try {
+        @Suppress("DEPRECATION")
+        packageManager.getPackageInfo(Apps.SAMSUNG_HEALTH, android.content.pm.PackageManager.GET_PERMISSIONS)
+            .requestedPermissions.orEmpty().contains("android.permission.health.READ_STEPS")
+    } catch (e: Exception) {
+        false
+    }
+
     private fun openApp(pkg: String) {
         try {
             startActivity(packageManager.getLaunchIntentForPackage(pkg) ?: Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")))
@@ -523,7 +535,7 @@ class MainActivity : ComponentActivity() {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text("Sync-Health", fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
-                Text("Porta allenamenti e passi in Samsung Health.", fontSize = 15.sp, color = Muted)
+                Text("Porta i tuoi allenamenti in Samsung Health.", fontSize = 15.sp, color = Muted)
                 Spacer(Modifier.height(4.dp))
 
                 // 1. Sync-Health può scrivere in Health Connect
@@ -545,7 +557,7 @@ class MainActivity : ComponentActivity() {
                 Step("2", "Collega Samsung Health", samsung, if (samsung) null else
                     "Premi il pulsante: si apre Health Connect sulla pagina di Samsung Health (in alto c'è il suo " +
                         "logo, non quello di Sync-Health). Attiva «Consenti tutto»: tra i dati che può leggere " +
-                        "devono essere accesi almeno Esercizio fisico e Passi.") {
+                        "deve essere acceso almeno Esercizio fisico.") {
                     if (!samsung) Button(onClick = ::openSamsungPermissions, enabled = hcOk) { Text("Apri l'impostazione") }
                 }
 
@@ -605,6 +617,12 @@ class MainActivity : ComponentActivity() {
                             "I dati sono in Health Connect: Samsung Health li prende quando lo apri, a volte dopo " +
                                 "qualche ora. Ricopiare gli stessi file non crea doppioni.",
                             fontSize = 13.sp, color = Muted,
+                        )
+                        if (csv.any { it.type == DataType.STEPS } && !samsungReadsSteps()) Text(
+                            "I passi sono in Health Connect, ma questa versione di Samsung Health non legge i passi " +
+                                "delle altre app: lì vedrai solo quelli contati dal telefono o da un orologio Galaxy. " +
+                                "Li possono leggere le altre app collegate a Health Connect.",
+                            fontSize = 13.sp, color = Bad,
                         )
                         OutlinedButton(onClick = { openApp(Apps.SAMSUNG_HEALTH) }) { Text("Apri Samsung Health") }
                     }
