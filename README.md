@@ -206,8 +206,14 @@ qualche minuto e riprova.
 - Se hai attivato il debug USB per il trucco della data, spegnilo: **Impostazioni → Opzioni
   sviluppatore → Debug USB**. Se al punto 6 hai cambiato la **Configurazione USB predefinita**,
   puoi rimetterla su **Solo ricarica smartphone**.
-- Per gli allenamenti nuovi: in ZeppBridge aggiorna i dati, rifai i punti 5, 6 e 8. Quelli già
-  copiati non vengono doppiati.
+- **Sync-Train si può disinstallare.** Gli allenamenti copiati restano in Health Connect anche
+  senza l'app (Health Connect la mette tra le app non attive, con i suoi dati: lo dice la
+  [guida di Google](https://support.google.com/android/answer/12990553)) e Samsung Health ne ha già
+  una sua copia. Per lo stesso motivo puoi cancellare dal telefono la cartella `Allenamenti Zepp`:
+  Sync-Train legge i file solo mentre copia. Tieni la cartella sul PC come copia di sicurezza.
+- Per gli allenamenti nuovi: in ZeppBridge aggiorna i dati, rifai i punti 5 e 6, reinstalla
+  Sync-Train se l'avevi tolta (punto 7) e rifai il punto 8. Quelli già copiati non vengono doppiati
+  e il trucco della data non va rifatto.
 
 ## Come funziona l'app
 
@@ -348,7 +354,7 @@ allenamenti di tre anni (95 nel 2024, 56 nel 2025, 48 nel 2026), come i file.
 ## Togliere quello che è stato copiato
 
 Apri Health Connect → tocca **Sync-Train** tra le app (o in **Visualizza altre app per la
-salute**) → **Visualizza i dati dell'app** → icona del cestino in alto (**Entra a eliminazione**) →
+salute**; se l'hai già disinstallata è tra le app non attive) → **Visualizza i dati dell'app** → icona del cestino in alto (**Entra a eliminazione**) →
 **Seleziona tutto** → di nuovo il cestino → **Elimina**. Nella stessa finestra puoi spuntare anche
 «rimuovi tutte le autorizzazioni». Poi controlla Samsung Health: nella prova ha tolto da solo gli
 allenamenti; se sono rimasti lì, cancellali da Samsung Health.
