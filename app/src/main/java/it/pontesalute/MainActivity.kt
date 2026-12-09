@@ -1,4 +1,4 @@
-﻿package it.pontesalute
+package it.pontesalute
 
 import android.content.Intent
 import android.net.Uri
