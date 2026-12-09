@@ -63,6 +63,8 @@ class MainActivity : ComponentActivity() {
     private var granted by mutableStateOf<Set<String>>(emptySet())
     /** App che hanno scritto in Health Connect (null = non ancora controllato). */
     private var apps by mutableStateOf<Map<String, Set<DataType>>?>(null)
+    /** Samsung Health può leggere gli allenamenti da Health Connect. */
+    private var samsungCanRead by mutableStateOf(false)
 
     /** Il file è l'esportazione di Salute di Apple invece che quella di Zepp. */
     private var apple by mutableStateOf(false)
@@ -130,6 +132,12 @@ class MainActivity : ComponentActivity() {
 
     private fun refresh() {
         hcStatus = HcPermissions.sdkStatus(this)
+        // Da Android 14 i permessi di Health Connect sono permessi di sistema: si vede se Samsung Health
+        // può leggere gli allenamenti anche prima che abbia scritto qualcosa in Health Connect.
+        samsungCanRead = Build.VERSION.SDK_INT >= 34 && runCatching {
+            packageManager.checkPermission("android.permission.health.READ_EXERCISE", Apps.SAMSUNG_HEALTH) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
         if (hcStatus != HealthConnectClient.SDK_AVAILABLE) return
         lifecycleScope.launch {
             val g = HcPermissions.granted(this@MainActivity)
@@ -436,9 +444,8 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Screen() {
         val hcOk = hcStatus == HealthConnectClient.SDK_AVAILABLE
-        val samsung = apps?.get(Apps.SAMSUNG_HEALTH) != null
+        val samsung = samsungCanRead || apps?.get(Apps.SAMSUNG_HEALTH) != null
         val list = found
-        
 
         Scaffold(containerColor = Color.White) { pad ->
             Column(
@@ -469,7 +476,9 @@ class MainActivity : ComponentActivity() {
                     "Premi il pulsante: si apre Health Connect sulla pagina di Samsung Health (in alto c'è il suo " +
                         "logo, non quello di Sync-Train). Attiva «Consenti tutto»: tra i dati che può leggere " +
                         "deve essere acceso almeno Esercizio fisico.") {
-                    if (!samsung) Button(onClick = ::openSamsungPermissions, enabled = hcOk) { Text("Apri l'impostazione") }
+                    // Resta anche a passo fatto: serve per il trucco della data (spegnere e riaccendere «Consenti tutto»).
+                    if (samsung) OutlinedButton(onClick = ::openSamsungPermissions, enabled = hcOk) { Text("Apri l'impostazione") }
+                    else Button(onClick = ::openSamsungPermissions, enabled = hcOk) { Text("Apri l'impostazione") }
                 }
 
                 // 3. File da copiare

@@ -36,9 +36,18 @@ scarica dai server di Zepp tutti i dati del tuo account in un database sul PC. N
 ufficiale di Zepp.
 
 1. Apri le [release di ZeppBridge](https://github.com/lingcang728/ZeppBridge/releases/latest) e
-   scarica **`ZeppBridge-<versione>-Windows-Portable.zip`** (non la versione "Legacy").
-2. Tasto destro sul file scaricato → **Estrai tutto…** → scegli il **Desktop**. Ottieni una
-   cartella come `ZeppBridge-3.4.0-Windows-Portable` con dentro `ZeppBridge.exe`.
+   scarica **`ZeppBridge-<versione>-Windows-Portable.zip`** (non la versione "Legacy"). Il browser
+   lo salva nella cartella **Download**.
+2. Lo zip non contiene una cartella, solo i programmi: va estratto in una cartella nuova sul
+   Desktop. In PowerShell (cambia `3.4.0` con la tua versione):
+
+   ```powershell
+   Expand-Archive "$HOME\Downloads\ZeppBridge-3.4.0-Windows-Portable.zip" "$HOME\Desktop\ZeppBridge-3.4.0-Windows-Portable"
+   ```
+
+   Ottieni sul Desktop la cartella `ZeppBridge-3.4.0-Windows-Portable` con dentro `ZeppBridge.exe`.
+   Con **Estrai tutto…** di Windows funziona lo stesso, ma come destinazione scrivi il percorso
+   completo di quella cartella: se scegli solo il Desktop, i file finiscono sparsi sul Desktop.
 3. Apri **`ZeppBridge.exe`**. ZeppBridge non è firmato: se Windows mostra "Windows ha protetto il
    PC", premi **Ulteriori informazioni → Esegui comunque**.
 
@@ -61,14 +70,20 @@ versioni; la guida di ZeppBridge è in
 
 ### 3. Scarica tutta la cronologia
 
-Di serie ZeppBridge recupera solo l'ultimo anno.
+Di serie ZeppBridge recupera solo i mesi più recenti.
 
-1. **Impostazioni → Archiviazione e memoria → Recupera cronologia precedente**.
-2. Apri i dettagli del recupero e come periodo scegli **Tutta la cronologia disponibile** (non
-   "1 anno"), poi avvia il recupero.
-3. Lascia ZeppBridge aperto finché ha finito: con anni di dati può volerci parecchio.
-4. Apri **Allenamenti**, scorri in fondo alla lista e controlla che ci sia anche il **primo**
-   allenamento che ricordi. Poi **chiudi ZeppBridge**.
+1. **Impostazioni → Archiviazione e memoria**: nel riquadro **Recupera cronologia precedente**
+   premi **Dettagli**.
+2. In **Recupera a partire da** scegli **Tutta la cronologia disponibile (fino a 10 anni)** (non
+   "1 anno"), poi premi **Avvia il recupero**.
+3. Lascia ZeppBridge aperto finché ha finito: sotto compare «Tutti i blocchi mensili nel registro
+   sono stati elaborati». Nella prova, con 10 anni da controllare, ci sono voluti circa 20 minuti.
+4. Controlla gli allenamenti: **Panoramica** → nel riquadro **Registrazioni recenti** premi
+   **Allenamenti**. La lista si carica a pezzi: premi più volte il tasto **Fine** (End) finché in
+   fondo compare «… caricati su …» con due numeri uguali. L'ultimo della lista è il **primo**
+   allenamento: controlla che sia quello che ricordi.
+5. Chiudi la finestra di ZeppBridge (resta acceso vicino all'orologio di Windows: allo script non
+   dà fastidio).
 
 ### 4. Installa Node.js e scarica questa repo
 
@@ -122,9 +137,13 @@ annotala, serve al [punto 9](#9-fai-leggere-a-samsung-health-anche-gli-allenamen
 
 ### 6. Copia la cartella sul telefono
 
-1. Collega il telefono al PC con il cavo. Sul telefono tocca la notifica USB e scegli
-   **Trasferimento file**.
-2. Sul PC apri **Esplora file → Questo PC → [il tuo telefono] → Memoria interna → Download**.
+1. Collega il telefono al PC con il cavo e sbloccalo. Apri le notifiche, tocca quella dell'USB e
+   scegli **Trasferimento file**. Se la notifica non c'è (nella prova, con il telefono in "solo
+   ricarica", non compariva): Impostazioni → **Opzioni sviluppatore** → **Configurazione USB
+   predefinita** → **Trasferimento di file/Android Auto**. Le Opzioni sviluppatore si attivano
+   toccando 7 volte **Numero build** (vedi il [trucco dal PC](#dal-pc-con-il-cavo-usb), punto 1).
+2. Sul PC apri **Esplora file → Questo PC → [il tuo telefono] → Spazio di archiviazione interno →
+   Download**. Se il telefono si apre vuoto, non è in Trasferimento file.
 3. Trascina lì la cartella **`Allenamenti Zepp`** dal Desktop.
 
 Va messa **dentro** Download (non sciolta in Download): Android non lascia scegliere la cartella
@@ -143,8 +162,8 @@ Apri Sync-Train e segui i tre riquadri (dettagli in [Come si usa l'app](#come-si
 1. **Consenti l'accesso** → **Consenti** → attiva **Consenti tutto** → **Consenti**.
 2. **Collega Samsung Health** → **Apri l'impostazione** → nella pagina di Samsung Health attiva
    **Consenti tutto**, poi torna indietro.
-3. **Copia i file** → **Cartella** → apri **Download → Allenamenti Zepp** → **Usa questa
-   cartella** → **Consenti**. L'app mostra quanti allenamenti ha trovato: premi **Copia in Samsung
+3. **Copia i file** → **Cartella** (si apre la memoria del telefono, con il suo nome in alto) →
+   apri **Download → Allenamenti Zepp** → **Usa questa cartella** → **Consenti**. L'app mostra quanti allenamenti ha trovato: premi **Copia in Samsung
    Health** e aspetta il messaggio verde ("Copiati … allenamenti in Health Connect").
 
 ### 9. Fai leggere a Samsung Health anche gli allenamenti vecchi
@@ -157,9 +176,10 @@ Sync-Train come al punto 8.
 
 ### 10. Controlla in Samsung Health
 
-Apri Samsung Health → **Esercizio** → scheda **Mesi** → tocca l'anno in alto per cambiarlo. Il
-numero di **Sessioni** di ogni anno deve essere uguale al numero di file `.fit` di quell'anno. Per
-contarli sul PC:
+Apri Samsung Health → tocca il riquadro **Esercizio** ("Allenamenti settimana") → scheda **Mesi**.
+Per cambiare anno tocca l'anno in alto, gira la rotella dell'anno e premi **Fatto**. Il numero di
+**Sessioni** di ogni anno deve essere uguale al numero di file `.fit` di quell'anno. Per contarli
+sul PC:
 
 ```powershell
 Get-ChildItem "$HOME\Desktop\Allenamenti Zepp\*.fit" | Group-Object { $_.Name.Substring(0,4) } | Select-Object Name, Count
@@ -170,14 +190,22 @@ qualche minuto e riprova.
 
 ### 11. Alla fine
 
-- Per scollegare ZeppBridge dal tuo account Zepp: in **Impostazioni → Account e dispositivi**
-  disconnetti i **Dati avanzati**. Se per l'accesso **Ufficiale** non trovi un pulsante per
-  scollegarlo (nella 3.4.0 non c'era), chiudi ZeppBridge (anche dall'icona vicino all'orologio di
-  Windows), apri **Gestione credenziali → Credenziali di Windows**, elimina le voci di ZeppBridge e
-  cancella il file `official.json` nella cartella `data` di ZeppBridge. I dati già scaricati restano
-  sul PC finché non cancelli la cartella di ZeppBridge.
+- Per scollegare ZeppBridge dal tuo account Zepp: **Impostazioni → Account e dispositivi →
+  Disconnetti → Esci**. Nella 3.4.0 questo toglie solo i **Dati avanzati**: l'accesso **Ufficiale**
+  resta connesso e non ha un pulsante. Per toglierlo chiudi del tutto ZeppBridge, elimina le sue
+  credenziali di Windows (le voci `official:…com.zeppbridge.app` in **Gestione credenziali →
+  Credenziali di Windows**) e cancella il file `official.json`. In PowerShell:
+
+  ```powershell
+  Stop-Process -Name ZeppBridge
+  cmdkey /list | Select-String "target=(\S*zeppbridge\.app)" | ForEach-Object { cmdkey /delete:$($_.Matches[0].Groups[1].Value) }
+  Remove-Item "$HOME\Desktop\ZeppBridge-3.4.0-Windows-Portable\data\official.json"
+  ```
+
+  I dati già scaricati restano sul PC finché non cancelli la cartella di ZeppBridge.
 - Se hai attivato il debug USB per il trucco della data, spegnilo: **Impostazioni → Opzioni
-  sviluppatore → Debug USB**.
+  sviluppatore → Debug USB**. Se al punto 6 hai cambiato la **Configurazione USB predefinita**,
+  puoi rimetterla su **Solo ricarica smartphone**.
 - Per gli allenamenti nuovi: in ZeppBridge aggiorna i dati, rifai i punti 5, 6 e 8. Quelli già
   copiati non vengono doppiati.
 
@@ -246,7 +274,9 @@ Health Connect toglie poi 30 giorni, quindi quel giorno è già coperto.
    **riaccendi "Consenti tutto"**.
 4. Torna in **Data e ora** e riaccendi **Data e ora automatiche**.
 5. In fondo alla pagina di Samsung Health in Health Connect ora c'è una data di un mese prima di
-   quella che hai impostato, e resta anche con la data giusta.
+   quella che hai impostato, e resta anche con la data giusta. Prima del punto 3 quella riga mostra
+   ancora la data vecchia anche se il telefono è già indietro: è normale, cambia solo quando spegni
+   e riaccendi "Consenti tutto".
 6. In Sync-Train scegli di nuovo la cartella e premi **Copia in Samsung Health**: gli allenamenti
    vengono riscritti, così Samsung Health li legge come nuovi. Poi apri Samsung Health.
 
@@ -284,8 +314,11 @@ comunque toccati a mano sul telefono, perché Health Connect non accetta tocchi 
    adb shell date
    ```
 
-5. Sul telefono, in Health Connect → **Samsung Health**: spegni **Consenti tutto** (senza
-   eliminare i dati) e riaccendilo.
+5. Sul telefono, in Health Connect → **Samsung Health** (da Sync-Train: **Apri l'impostazione**):
+   spegni **Consenti tutto** (senza eliminare i dati) e riaccendilo. In fondo alla pagina la riga
+   «Samsung Health può leggere i dati aggiunti dopo il giorno …» passa a un mese prima della data
+   impostata (con `2024-01-12`: 13 dicembre 2023). Prima di spegnere e riaccendere mostra ancora la
+   data vecchia: è normale.
 6. Rimetti la data automatica:
 
    ```powershell
@@ -295,9 +328,9 @@ comunque toccati a mano sul telefono, perché Health Connect non accetta tocchi 
 
 7. Ricopia con Sync-Train (punto 6 sopra) e apri Samsung Health.
 
-Provato a dicembre 2026 su un Galaxy A54 con Samsung Health 7.1.4: prima Samsung Health mostrava
-solo gli allenamenti dell'ultimo mese; dopo il trucco ha mostrato tutti i 199 allenamenti di tre
-anni, con lo stesso numero di sessioni per anno dei file.
+Provato da zero il 9 dicembre 2026 su un Galaxy A54 con Samsung Health 7.1.4: prima del trucco
+Samsung Health mostrava solo le 9 sessioni dell'ultimo mese; dopo, in meno di 3 minuti, tutti i 199
+allenamenti di tre anni (95 nel 2024, 56 nel 2025, 48 nel 2026), come i file.
 
 ## Limiti
 
@@ -305,8 +338,8 @@ anni, con lo stesso numero di sessioni per anno dei file.
   all'altra ([FAQ Samsung](https://developer.samsung.com/health/health-connect-faq.html)).
 - Gli allenamenti nuovi non arrivano da soli: ricopia i file nuovi (o tutta la cartella, i già
   copiati non vengono doppiati).
-- Il riquadro 2 risulta a posto quando Samsung Health ha scritto qualcosa in Health Connect: è il
-  modo con cui Sync-Train capisce che è collegato.
+- Il riquadro 2: da Android 14 risulta a posto appena Samsung Health può leggere gli allenamenti;
+  fino ad Android 13 solo quando Samsung Health ha scritto qualcosa in Health Connect.
 - Lo script di esportazione legge il database di ZeppBridge: se una versione futura di ZeppBridge
   lo cambia, va aggiornato lo script.
 - Il formato dello zip di Zepp non è documentato: Sync-Train riconosce le colonne dalle
@@ -314,8 +347,11 @@ anni, con lo stesso numero di sessioni per anno dei file.
 
 ## Togliere quello che è stato copiato
 
-Apri Health Connect → **Autorizzazioni app** → **Sync-Train** → **Visualizza dati app** ed
-elimina i dati. Poi controlla Samsung Health; se sono rimasti lì, cancellali da Samsung Health.
+Apri Health Connect → tocca **Sync-Train** tra le app (o in **Visualizza altre app per la
+salute**) → **Visualizza i dati dell'app** → icona del cestino in alto (**Entra a eliminazione**) →
+**Seleziona tutto** → di nuovo il cestino → **Elimina**. Nella stessa finestra puoi spuntare anche
+«rimuovi tutte le autorizzazioni». Poi controlla Samsung Health: nella prova ha tolto da solo gli
+allenamenti; se sono rimasti lì, cancellali da Samsung Health.
 
 ## Compilare l'app
 
