@@ -137,16 +137,33 @@ object Csv {
         // Nelle righe di dati la prima colonna è un orario, quindi contiene cifre
         val hasHeader = first.firstOrNull()?.none { it.isDigit() } == true
         val wanted = COLUMNS.getValue(type)
+        // Un giorno per riga ("data;passi", come i totali giornalieri esportati da Zepp e da altre
+        // app): senza colonne inizio e fine, ogni riga vale da mezzanotte a mezzanotte
+        val daily = type.shape == Shape.INTERVAL && hasHeader &&
+            first.none { it.startsWith("inizio") || it.startsWith("start") } &&
+            first.any { it in DAY_COLUMNS }
         // Colonne per nome se l'intestazione le contiene, altrimenti in ordine
-        val index = wanted.mapIndexed { i, name ->
+        val index = if (daily) listOf(
+            first.indexOfFirst { it in DAY_COLUMNS },
+            -1,
+            first.indexOfFirst { it.startsWith(wanted[2]) || it.startsWith(type.file) || it.startsWith(type.alias) }
+                .takeIf { it >= 0 } ?: 1,
+        ) else wanted.mapIndexed { i, name ->
             val found = if (hasHeader) first.indexOfFirst { it == name || it.startsWith(name) } else -1
             if (found >= 0) found else i
         }
+        val zone = ZoneId.systemDefault()
         val out = mutableListOf<Sample>()
         for (line in if (hasHeader) lines.drop(1) else lines) {
             val c = split(line, sep)
             fun col(i: Int) = c.getOrNull(index[i]).orEmpty()
             fun num(i: Int) = col(i).let { if (sep == ';') it.replace(',', '.') else it }.toDoubleOrNull()
+            if (daily) {
+                val d = day(col(0)) ?: continue
+                val s = Sample(d.atStartOfDay(zone).toInstant(), d.plusDays(1).atStartOfDay(zone).toInstant(), null, num(2) ?: continue)
+                if (!s.end.isBefore(after) && s.start.isBefore(before)) out += s
+                continue
+            }
             val (start, offset) = time(col(0)) ?: continue
             val sample = when (type.shape) {
                 Shape.INTERVAL -> {
@@ -176,6 +193,22 @@ object Csv {
             if (!sample.end.isBefore(after) && sample.start.isBefore(before)) out += sample
         }
         return out
+    }
+
+    /** Nomi della colonna con il giorno, nei CSV con una riga per giorno. */
+    private val DAY_COLUMNS = setOf("data", "date", "giorno", "day")
+
+    private val DAY_FORMATS = listOf(
+        DateTimeFormatter.ISO_LOCAL_DATE,
+        DateTimeFormatter.ofPattern("dd/MM/yyyy"),
+        DateTimeFormatter.ofPattern("d/M/yyyy"),
+    )
+
+    /** Giorno di una riga ("2026-11-30" o "30/11/2026"); un eventuale orario dopo la data si ignora. */
+    private fun day(s: String): LocalDate? {
+        val d = s.trim().substringBefore(' ').substringBefore('T')
+        for (f in DAY_FORMATS) runCatching { LocalDate.parse(d, f) }.getOrNull()?.let { return it }
+        return null
     }
 
     private val LOCAL_FORMATS = listOf(
