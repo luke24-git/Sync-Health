@@ -215,10 +215,6 @@ toglie altri 30 giorni, quindi anche il primo allenamento è coperto.
 Mentre la data è sbagliata alcune app (banca, notifiche) possono lamentarsi: tornano a posto appena
 la data è di nuovo automatica.
 
-Provato il 9 dicembre 2026 su un Galaxy A54 con Samsung Health 7.1.4: senza il trucco Samsung
-Health mostrava solo le 9 sessioni dell'ultimo mese; con il trucco, tutti i 199 allenamenti di tre
-anni (95 nel 2024, 56 nel 2025, 48 nel 2026), come i file.
-
 ### 8. Copia gli allenamenti
 
 In Sync-Train, riquadro 3 **Copia i file** → **Cartella** (si apre la memoria del telefono, con il
