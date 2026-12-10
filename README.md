@@ -31,7 +31,7 @@ Zepp (orologio, app, server) → ZeppBridge sul PC → script → file .fit
 | [4](#4-crea-i-file-fit) | PC, PowerShell | Trasformi gli allenamenti in file .fit |
 | [5](#5-copia-la-cartella-sul-telefono) | PC → telefono | Copi i file sul telefono con il cavo USB |
 | [6](#6-installa-sync-train-e-collega-samsung-health) | Telefono | Installi Sync-Train e gli dai i permessi |
-| [7](#7-il-trucco-della-data-per-gli-allenamenti-vecchi) | Telefono | Sblocchi gli allenamenti più vecchi di un mese, che Samsung Health altrimenti non legge |
+| [7](#7-il-trucco-della-data-per-gli-allenamenti-vecchi) | Telefono, oppure PC con il cavo | Sblocchi gli allenamenti più vecchi di un mese, che Samsung Health altrimenti non legge |
 | [8](#8-copia-gli-allenamenti) | Telefono | Copi gli allenamenti in Samsung Health con Sync-Train |
 | [9](#9-controlla-in-samsung-health) | Samsung Health | Controlli che ci siano tutti |
 
@@ -186,19 +186,30 @@ quelli recenti. Prima fai il trucco della data (passo 7), poi copi (passo 8).
 
 ### 7. Il trucco della data per gli allenamenti vecchi
 
-Health Connect lascia leggere a Samsung Health solo i dati fino a **30 giorni prima** del momento in
-cui gli hai dato i permessi. Lo vedi in fondo alla pagina di Samsung Health in Health Connect:
+**Perché serve.** Health Connect lascia leggere a Samsung Health solo i dati fino a **30 giorni
+prima** del momento in cui gli hai dato i permessi. Lo vedi in fondo alla pagina di Samsung Health
+in Health Connect:
 
 > Samsung Health può leggere i dati aggiunti dopo il giorno …
 
 Per i dati più vecchi un'app deve chiedere il permesso **"Accesso ai dati passati"**, e Samsung
 Health (provato con la versione 7.1.4) non lo chiede. Però Health Connect calcola quella data
-dall'**orologio del telefono** nel momento in cui concedi i permessi. Quindi porti indietro la data
-del telefono al giorno del **primo allenamento** (quello del passo 4), ridai i permessi a Samsung
-Health e rimetti la data giusta. Health Connect toglie altri 30 giorni, quindi anche il primo
-allenamento è coperto.
+dall'**orologio del telefono** nel momento in cui concedi i permessi.
 
-Dal telefono:
+**Cosa fai.** Porti indietro la data del telefono al giorno del **primo allenamento** (quello del
+passo 4), spegni e riaccendi i permessi di Samsung Health e rimetti la data giusta. Health Connect
+toglie altri 30 giorni, quindi anche il primo allenamento è coperto.
+
+**Come: scegli uno dei due modi.** Il risultato è lo stesso; se non sai quale scegliere, usa il
+modo A.
+
+- **[Modo A: dal telefono](#modo-a-dal-telefono).** Cambi la data a mano nelle impostazioni del
+  telefono. Non serve il PC.
+- **[Modo B: dal PC, con il cavo USB](#modo-b-dal-pc-con-il-cavo-usb).** La data la cambiano i
+  comandi in PowerShell; serve attivare il debug USB sul telefono. L'interruttore dei permessi lo
+  tocchi comunque sul telefono, perché Health Connect non accetta tocchi dal PC.
+
+#### Modo A: dal telefono
 
 1. **Chiudi Samsung Health**, così non scrive nulla mentre la data è sbagliata: Impostazioni →
    **App → Samsung Health → Arresto forzato**.
@@ -212,18 +223,12 @@ Dal telefono:
    giusta. Se c'è ancora quella vecchia, al punto 3 non hai spento e riacceso "Consenti tutto"
    mentre la data era indietro.
 
-Mentre la data è sbagliata alcune app (banca, notifiche) possono lamentarsi: tornano a posto appena
-la data è di nuovo automatica.
-
-#### Dal PC, con il cavo USB
-
-In alternativa i punti 1, 2 e 4 si fanno da PowerShell. Gli interruttori di Health Connect vanno
-comunque toccati sul telefono, perché Health Connect non accetta tocchi simulati.
+#### Modo B: dal PC, con il cavo USB
 
 1. Sul telefono attiva il **debug USB**: Impostazioni → **Info sul telefono → Informazioni sul
    software** → tocca 7 volte **Numero build**; poi Impostazioni → **Opzioni sviluppatore** →
    attiva **Debug USB**.
-2. Installa gli strumenti Android, poi **chiudi e riapri PowerShell**:
+2. Sul PC installa gli strumenti Android, poi **chiudi e riapri PowerShell**:
 
    ```powershell
    winget install Google.PlatformTools
@@ -247,15 +252,21 @@ comunque toccati sul telefono, perché Health Connect non accetta tocchi simulat
    adb shell date
    ```
 
-5. Sul telefono fai il punto 3 di sopra: spegni e riaccendi **"Consenti tutto"**.
-6. Rimetti la data automatica; l'ultimo comando deve mostrare la data di oggi:
+5. Sul telefono, in Sync-Train, riquadro 2, premi **Apri l'impostazione**: **spegni "Consenti
+   tutto"** (se chiede di eliminare anche i dati rispondi **no**), poi **riaccendilo**.
+6. Sul PC rimetti la data automatica; l'ultimo comando deve mostrare la data di oggi:
 
    ```powershell
    adb shell settings put global auto_time 1
    adb shell date
    ```
 
-7. Sul telefono fai il punto 5 di sopra: controlla la data in Health Connect.
+7. Sul telefono controlla in fondo alla pagina di Samsung Health in Health Connect: ora la data è
+   un mese prima di quella che hai impostato (con `2024-01-12`: 13 dicembre 2023). Se c'è ancora
+   quella vecchia, al punto 5 non hai spento e riacceso "Consenti tutto".
+
+In tutti e due i modi, mentre la data è sbagliata alcune app (banca, notifiche) possono lamentarsi:
+tornano a posto appena la data è di nuovo automatica.
 
 Provato il 9 dicembre 2026 su un Galaxy A54 con Samsung Health 7.1.4: senza il trucco Samsung
 Health mostrava solo le 9 sessioni dell'ultimo mese; con il trucco, tutti i 199 allenamenti di tre
@@ -302,9 +313,10 @@ Start-Process "$HOME\Desktop\ZeppBridge\ZeppBridge.exe"
 node "$HOME\Desktop\ZeppBridge\esporta-da-zeppbridge.mjs" "$HOME\Desktop\ZeppBridge\data" "$HOME\Desktop\Allenamenti Zepp"
 # → passi 5 e 6: copia la cartella sul telefono, installa Sync-Train e dagli i permessi (non copiare ancora)
 
-# 7. Trucco della data dal PC (solo se non lo fai dal telefono)
+# 7. Trucco della data, solo con il modo B (dal PC). Con il modo A (dal telefono) salta questo blocco
+# → sul telefono attiva il debug USB
 winget install Google.PlatformTools
-# → chiudi e riapri PowerShell, collega il telefono con il debug USB attivo
+# → chiudi e riapri PowerShell, collega il telefono e tocca Consenti sulla richiesta di debug USB
 adb devices
 $data = "AAAA-MM-GG"   # la data del primo allenamento
 adb shell am force-stop com.sec.android.app.shealth
@@ -314,7 +326,8 @@ adb shell date
 # → sul telefono: spegni e riaccendi "Consenti tutto" nella pagina di Samsung Health in Health Connect
 adb shell settings put global auto_time 1
 adb shell date
-# → passo 8: in Sync-Train copia gli allenamenti
+
+# → passo 8, con tutti e due i modi: in Sync-Train copia gli allenamenti
 
 # 9. Conta i file .fit per anno, da confrontare con Samsung Health
 Get-ChildItem "$HOME\Desktop\Allenamenti Zepp\*.fit" | Group-Object { $_.Name.Substring(0,4) } | Select-Object Name, Count
