@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 Avvia un emulatore Android con Sync-Train installata e i file di esempio pronti da importare.
 
@@ -7,6 +7,8 @@ Se sul PC c'è già l'Android SDK (per esempio con Android Studio) lo usa; altri
 avvio scarica quello che manca: platform-tools, l'emulatore e un'immagine di Android 15.
 Poi crea il telefono virtuale "Sync-Train", lo avvia, installa l'app e copia i file di
 esempio nella cartella Download/sync-train-esempi del telefono virtuale.
+L'emulatore si apre in una finestra normale di Windows (barra del titolo, riduci a icona e X per
+spegnerlo), con metà dei processori del PC (fino a 6) e la scheda video dedicata.
 Le volte successive riusa tutto e parte molto più in fretta.
 
 .PARAMETER Apk
@@ -55,6 +57,8 @@ $RepositoryAndroid = 'https://dl.google.com/android/repository'
 $ImmagineDaScaricare = 'system-images;android-35;google_apis;x86_64'
 # Health Connect fa parte di Android da Android 14 (API 34)
 $ApiMinima = 34
+# Processori del telefono virtuale: metà di quelli del PC, da 2 a 6
+$CoreEmulatore = [Math]::Max(2, [Math]::Min(6, [int]([Environment]::ProcessorCount / 2)))
 
 function Write-Passo([string]$Testo) { Write-Host "`n== $Testo" -ForegroundColor Cyan }
 function Write-Nota([string]$Testo) { Write-Host "   $Testo" }
@@ -253,7 +257,6 @@ function New-Avd($Immagine, [string]$CartellaAvd) {
         "target=$target"
     )
     [IO.File]::WriteAllText((Join-Path $CartellaAvd "$NomeAvd.ini"), (($ini -join "`r`n") + "`r`n"), $utf8)
-    $core = [Math]::Max(2, [Math]::Min(4, [int]([Environment]::ProcessorCount / 2)))
     $playStore = 'no'
     if ($Immagine.PlayStore) { $playStore = 'yes' }
     $config = @(
@@ -262,7 +265,7 @@ function New-Avd($Immagine, [string]$CartellaAvd) {
         "AvdId=$NomeAvd",
         'abi.type=x86_64',
         'hw.cpu.arch=x86_64',
-        "hw.cpu.ncore=$core",
+        "hw.cpu.ncore=$CoreEmulatore",
         "image.sysdir.1=$($Immagine.Percorso)",
         "tag.id=$($Immagine.Tag)",
         "tag.display=$($Immagine.NomeTag)",
@@ -275,7 +278,8 @@ function New-Avd($Immagine, [string]$CartellaAvd) {
         'vm.heapSize=256M',
         'hw.keyboard=yes',
         'hw.gpu.enabled=yes',
-        'hw.gpu.mode=auto',
+        # sempre la scheda video del PC (auto, se qualcosa va storto, ripiega sul disegno in software: lentissimo)
+        'hw.gpu.mode=host',
         'hw.sdCard=no',
         'hw.audioInput=no',
         'hw.camera.back=none',
@@ -285,6 +289,68 @@ function New-Avd($Immagine, [string]$CartellaAvd) {
         'showDeviceFrame=no'
     )
     [IO.File]::WriteAllText((Join-Path $dir 'config.ini'), (($config -join "`r`n") + "`r`n"), $utf8)
+}
+
+# Impostazioni di Windows per la finestra dell'emulatore (valgono dal suo prossimo avvio):
+# - cornice normale di Windows, con barra del titolo e X per chiuderlo (di serie la finestra non ha cornice);
+# - scheda video "prestazioni elevate": sui portatili con due schede lo schermo è collegato a quella integrata
+#   e l'emulatore disegnerebbe su quella dedicata, copiando ogni fotogramma da una all'altra (scatti).
+# Restituisce $true se ha cambiato qualcosa.
+function Set-FinestraEmulatore([string]$SdkDir) {
+    $cambiato = $false
+    $chiave = 'HKCU:\Software\Android Open Source Project\Emulator\set'
+    if (-not (Test-Path $chiave)) { New-Item -Path $chiave -Force | Out-Null }
+    if ((Get-ItemProperty -Path $chiave -Name 'frameAlways' -ErrorAction SilentlyContinue).frameAlways -ne 'true') {
+        Set-ItemProperty -Path $chiave -Name 'frameAlways' -Value 'true' -Type String
+        $cambiato = $true
+    }
+    $chiaveGpu = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
+    if (-not (Test-Path $chiaveGpu)) { New-Item -Path $chiaveGpu -Force | Out-Null }
+    $programmi = @(
+        (Join-Path $SdkDir 'emulator\emulator.exe'),
+        (Join-Path $SdkDir 'emulator\qemu\windows-x86_64\qemu-system-x86_64.exe')
+    )
+    foreach ($programma in $programmi) {
+        if ((Get-ItemProperty -Path $chiaveGpu -Name $programma -ErrorAction SilentlyContinue).$programma -ne 'GpuPreference=2;') {
+            Set-ItemProperty -Path $chiaveGpu -Name $programma -Value 'GpuPreference=2;' -Type String
+            $cambiato = $true
+        }
+    }
+    return $cambiato
+}
+
+# La cornice dell'emulatore ha la barra del titolo ma non i pulsanti: aggiunge quelli di Windows
+# (riduci a icona e X, che spegne l'emulatore come la X della sua barra laterale). Va rifatto a ogni avvio.
+function Add-PulsantiFinestra {
+    if (-not ('FinestraEmulatore' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class FinestraEmulatore {
+    [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr finestra, int indice);
+    [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr finestra, int indice, int valore);
+    [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr finestra, IntPtr dopo, int x, int y, int l, int a, uint opzioni);
+}
+'@
+    }
+    $GWL_STYLE = -16
+    $WS_SYSMENU = 0x00080000
+    $WS_MINIMIZEBOX = 0x00020000
+    # SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED: ridisegna solo la cornice
+    $SWP_CORNICE = 0x0027
+    for ($i = 0; $i -lt 20; $i++) {
+        foreach ($p in @(Get-ProcessiEmulatore | Where-Object { $_.Name -like 'qemu-system-*' })) {
+            $finestra = (Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue).MainWindowHandle
+            if (-not $finestra -or $finestra -eq [IntPtr]::Zero) { continue }
+            $stile = [FinestraEmulatore]::GetWindowLong($finestra, $GWL_STYLE)
+            if (($stile -band $WS_SYSMENU) -eq 0) {
+                [void][FinestraEmulatore]::SetWindowLong($finestra, $GWL_STYLE, ($stile -bor $WS_SYSMENU -bor $WS_MINIMIZEBOX))
+                [void][FinestraEmulatore]::SetWindowPos($finestra, [IntPtr]::Zero, 0, 0, 0, 0, $SWP_CORNICE)
+            }
+            return
+        }
+        Start-Sleep -Milliseconds 500
+    }
 }
 
 # Avvia l'emulatore staccato da questa finestra: chiudendola, l'emulatore resta acceso.
@@ -457,10 +523,16 @@ Write-Passo "Telefono virtuale $NomeAvd"
 $ricrea = -not (Test-Path $IniAvd) -or -not (Test-Path (Join-Path $DirAvd 'config.ini'))
 if (-not $ricrea) {
     $config = Read-Proprieta (Join-Path $DirAvd 'config.ini')
-    $ricrea = -not (Test-Path (Join-Path $SdkDir $config['image.sysdir.1']))
+    # si rifà la configurazione se manca l'immagine o se è di una versione precedente di questo script
+    # (processori, scheda video); i dati del telefono restano
+    $ricrea = -not (Test-Path (Join-Path $SdkDir $config['image.sysdir.1'])) -or
+        $config['hw.cpu.ncore'] -ne "$CoreEmulatore" -or $config['hw.gpu.mode'] -ne 'host'
 }
 if ($ricrea) {
-    if (Get-ProcessiEmulatore) { Stop-Emulatore }
+    if (Get-ProcessiEmulatore) {
+        Write-Nota 'Spengo l''emulatore per cambiargli la configurazione...'
+        Stop-Emulatore
+    }
     New-Avd $immagine $CartellaAvd
     Write-Nota "Creato in $DirAvd"
 } else {
@@ -470,6 +542,17 @@ if ($ricrea) {
 if ($Azzera -and (Get-ProcessiEmulatore)) {
     Write-Nota 'Spengo l''emulatore per azzerarlo...'
     Stop-Emulatore
+}
+
+Write-Passo 'Finestra dell''emulatore'
+if (Set-FinestraEmulatore $SdkDir) {
+    Write-Nota 'Impostata: finestra normale di Windows (X per chiudere) e scheda video ad alte prestazioni.'
+    if (Get-ProcessiEmulatore) {
+        Write-Nota 'Riavvio l''emulatore perché le usi (solo questa volta)...'
+        Stop-Emulatore
+    }
+} else {
+    Write-Nota 'Finestra normale di Windows e scheda video ad alte prestazioni: già impostate.'
 }
 
 Write-Passo 'Avvio dell''emulatore'
@@ -491,6 +574,7 @@ if (Wait-StatoStabile) {
     Wait-Avvio $italiano $Registro
 }
 Invoke-Adb shell input keyevent 82 | Out-Null
+Add-PulsantiFinestra
 
 Write-Passo 'Installo Sync-Train'
 $percorsoApk = Get-Apk
@@ -522,5 +606,5 @@ Write-Host '     sync-train-esempi, premi "Usa questa cartella" (Use this folder
 Write-Host '  3. In "Dove scrivere" scegli "Samsung Health e Health Connect", in "Cosa sincronizzare"'
 Write-Host '     premi Tutto, poi Salva e Sincronizza. Il registro mostra cosa è stato copiato.'
 Write-Host ''
-Write-Host 'Puoi chiudere questa finestra: l''emulatore resta acceso. Per spegnerlo chiudi la sua finestra.'
+Write-Host 'Puoi chiudere questa finestra: l''emulatore resta acceso. Per spegnerlo premi la X della sua finestra.'
 Write-Host 'Altre opzioni: -Azzera (telefono pulito), -Elimina (toglie il telefono virtuale).'
