@@ -35,7 +35,6 @@ Zepp (orologio, app, server) → ZeppBridge sul PC → script → file .fit
 | [8](#8-copia-gli-allenamenti) | Telefono | Copi gli allenamenti in Samsung Health con Sync-Train |
 | [9](#9-controlla-in-samsung-health) | Samsung Health | Controlli che ci siano tutti |
 
-Tutti i comandi della guida sono raccolti, in ordine, nel [riepilogo dei comandi](#riepilogo-dei-comandi).
 Altro: [allenamenti nuovi e pulizia](#dopo-allenamenti-nuovi-e-pulizia) ·
 [come funziona l'app](#come-funziona-lapp) · [limiti](#limiti) ·
 [togliere quello che è stato copiato](#togliere-quello-che-è-stato-copiato) ·
@@ -234,38 +233,6 @@ Get-ChildItem "$HOME\Desktop\Allenamenti Zepp\*.fit" | Group-Object { $_.Name.Su
 
 Samsung Health legge da Health Connect quando lo apri: se mancano allenamenti, lascialo aperto
 qualche minuto e riprova.
-
-## Riepilogo dei comandi
-
-Tutti i comandi PowerShell della guida, nell'ordine in cui servono. Non incollarli tutti insieme:
-esegui un pezzo alla volta e fermati dove una riga `# →` dice di fare qualcos'altro.
-
-```powershell
-# 1. Prepara il PC
-winget install OpenJS.NodeJS.LTS
-# → chiudi e riapri PowerShell
-node --version
-$zip = (Invoke-RestMethod https://api.github.com/repos/lingcang728/ZeppBridge/releases/latest).assets | Where-Object name -like 'ZeppBridge-*-Windows-Portable.zip'
-curl.exe -L -o "$HOME\Downloads\$($zip.name)" $zip.browser_download_url
-Expand-Archive "$HOME\Downloads\$($zip.name)" "$HOME\Desktop\ZeppBridge"
-curl.exe -L -o "$HOME\Desktop\ZeppBridge\esporta-da-zeppbridge.mjs" https://raw.githubusercontent.com/luke24-git/Sync-Train/main/strumenti/zeppbridge/esporta-da-zeppbridge.mjs
-Start-Process "$HOME\Desktop\ZeppBridge\ZeppBridge.exe"
-# → passi 2 e 3 in ZeppBridge: accedi, scarica tutta la cronologia, chiudi la finestra
-
-# 4. Crea i file .fit (annota la data del primo allenamento che scrive alla fine)
-node "$HOME\Desktop\ZeppBridge\esporta-da-zeppbridge.mjs" "$HOME\Desktop\ZeppBridge\data" "$HOME\Desktop\Allenamenti Zepp"
-# → passi 5, 6, 7 e 8 sul telefono: copia la cartella, installa Sync-Train e dagli i permessi,
-#   fai il trucco della data, poi copia gli allenamenti
-
-# 9. Conta i file .fit per anno, da confrontare con Samsung Health
-Get-ChildItem "$HOME\Desktop\Allenamenti Zepp\*.fit" | Group-Object { $_.Name.Substring(0,4) } | Select-Object Name, Count
-
-# Alla fine, se vuoi: scollega ZeppBridge dall'account Zepp
-# → prima in ZeppBridge: Impostazioni → Account e dispositivi → Disconnetti → Esci
-Stop-Process -Name ZeppBridge
-cmdkey /list | Select-String "target=(\S*zeppbridge\.app)" | ForEach-Object { cmdkey /delete:$($_.Matches[0].Groups[1].Value) }
-Remove-Item "$HOME\Desktop\ZeppBridge\data\official.json"
-```
 
 ## Dopo: allenamenti nuovi e pulizia
 
