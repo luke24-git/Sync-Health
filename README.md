@@ -268,18 +268,15 @@ I dati già scaricati restano nella cartella `ZeppBridge` finché non la cancell
 ## Come funziona l'app
 
 Sync-Train legge i file di allenamento sul telefono Android e li scrive in **Health Connect**, da cui
-Samsung Health li prende. Legge:
+Samsung Health li prende. Legge i file di singoli allenamenti **.fit**, **.gpx** e **.tcx** (anche
+compressi **.gz**), da qualsiasi provenienza, con sport, orari, durata, distanza, calorie e, se il
+file li contiene, **percorso GPS**, **battito** e dislivello.
 
-- **file di singoli allenamenti**: **.fit**, **.gpx**, **.tcx** (anche compressi **.gz**), da
-  qualsiasi provenienza, con sport, orari, durata, distanza, calorie e, se il file li contiene,
-  **percorso GPS**, **battito** e dislivello;
-- lo **zip con tutti i dati di Zepp** (protetto da password), che però ha solo il riepilogo di ogni
-  allenamento, senza GPS né battito.
+Gli allenamenti di Zepp vanno prima estratti in file .fit con ZeppBridge e lo script di questa repo,
+come spiega la [guida passo passo](#guida-passo-passo) (passi 1–4).
 
 Nel riquadro 3, **Cartella** legge tutti i file di una cartella (una sottocartella, non Download
-intera); **File** legge solo quelli che scegli, o lo zip di Zepp. Lo zip si chiede dall'app Zepp:
-**Profilo → Impostazioni → Account → Esporta dati**. Zepp mostra una **password** (annotala) e manda
-per email il link al file, a volte dopo ore o giorni.
+intera); **File** legge solo quelli che scegli.
 
 Gli allenamenti già presenti non vengono doppiati: ricopiare gli stessi file li riscrive invece di
 duplicarli.
@@ -297,8 +294,6 @@ Serve Android 9 o successivo. Fino ad Android 13 serve anche l'app Health Connec
   fino ad Android 13 solo quando Samsung Health ha scritto qualcosa in Health Connect.
 - Lo script di esportazione legge il database di ZeppBridge: se una versione futura di ZeppBridge
   lo cambia, va aggiornato lo script.
-- Il formato dello zip di Zepp non è documentato: Sync-Train riconosce le colonne dalle
-  intestazioni. Se Zepp lo cambia, va aggiornata l'app.
 
 ## Togliere quello che è stato copiato
 
