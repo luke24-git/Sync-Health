@@ -2,12 +2,19 @@
 
 # Sync-Train
 
-**Importa in Samsung Health gli allenamenti fatti con gli orologi Zepp/Amazfit, anche quelli di anni fa.**
+**Porta in Samsung Health i tuoi allenamenti, anche quelli di anni fa: dagli orologi Zepp/Amazfit o da qualsiasi file .fit.**
 
-Sync-Train è un'app Android che copia in Samsung Health i file degli allenamenti (.fit, .gpx o
-.tcx) con durata, distanza, battito e percorso GPS. È gratis e non servono account né abbonamenti.
-La guida qui sotto spiega come ottenere quei file dal tuo account Zepp, anche se l'app Zepp la usi
-sull'iPhone, e come portarli in Samsung Health.
+Sync-Train è un'app Android che copia in Samsung Health i file degli allenamenti, con durata,
+distanza, battito e percorso GPS. È gratis e non servono account né abbonamenti. Puoi usarla in due
+modi:
+
+- **Spostare gli allenamenti da Zepp a Samsung Health.** La guida qui sotto scarica dal tuo account
+  Zepp tutta la cronologia, la trasforma in file .fit e la porta in Samsung Health: segui tutti i
+  passi, dal primo.
+- **Caricare in Samsung Health file .fit che hai già**, anche se non vengono da Zepp (vanno bene
+  anche .gpx e .tcx). Mettili in una cartella sul PC e parti dal
+  [passo 5](#5-copia-la-cartella-sul-telefono), usando la tua cartella al posto di
+  `Allenamenti Zepp`. Al passo 7 ti serve la data del tuo allenamento più vecchio.
 
 ## Il percorso in breve
 
@@ -23,9 +30,10 @@ Zepp (orologio, app, server) → ZeppBridge sul PC → script → file .fit
 | [3](#3-scarica-tutta-la-cronologia) | ZeppBridge | Scarichi tutti gli allenamenti, anche i più vecchi (circa 20 minuti) |
 | [4](#4-crea-i-file-fit) | PC, PowerShell | Trasformi gli allenamenti in file .fit |
 | [5](#5-copia-la-cartella-sul-telefono) | PC → telefono | Copi i file sul telefono con il cavo USB |
-| [6](#6-installa-sync-train-e-copia-gli-allenamenti) | Telefono | Installi Sync-Train e copi gli allenamenti in Samsung Health |
-| [7](#7-il-trucco-della-data-per-gli-allenamenti-vecchi) | Telefono | Fai vedere a Samsung Health anche gli allenamenti più vecchi di un mese |
-| [8](#8-controlla-in-samsung-health) | Samsung Health | Controlli che ci siano tutti |
+| [6](#6-installa-sync-train-e-collega-samsung-health) | Telefono | Installi Sync-Train e gli dai i permessi |
+| [7](#7-il-trucco-della-data-per-gli-allenamenti-vecchi) | Telefono | Sblocchi gli allenamenti più vecchi di un mese, che Samsung Health altrimenti non legge |
+| [8](#8-copia-gli-allenamenti) | Telefono | Copi gli allenamenti in Samsung Health con Sync-Train |
+| [9](#9-controlla-in-samsung-health) | Samsung Health | Controlli che ci siano tutti |
 
 Tutti i comandi della guida sono raccolti, in ordine, nel [riepilogo dei comandi](#riepilogo-dei-comandi).
 Altro: [allenamenti nuovi e pulizia](#dopo-allenamenti-nuovi-e-pulizia) ·
@@ -39,9 +47,9 @@ Altro: [allenamenti nuovi e pulizia](#dopo-allenamenti-nuovi-e-pulizia) ·
   apri **Windows PowerShell**, poi copia e incolla un blocco di comandi alla volta.
 - Un **telefono Android 9 o successivo** con **Samsung Health**, e un **cavo USB** per collegarlo
   al PC.
-- Il tuo **account Zepp** con **email (o numero di telefono) e password**. Se in Zepp entri con
-  Google, Apple, Facebook o Xiaomi, prima imposta una password: nell'app Zepp → **Profilo →
-  Impostazioni → Account**.
+- Solo se parti da Zepp: il tuo **account Zepp** con **email (o numero di telefono) e password**.
+  Se in Zepp entri con Google, Apple, Facebook o Xiaomi, prima imposta una password: nell'app Zepp
+  → **Profilo → Impostazioni → Account**.
 
 ## Guida passo passo
 
@@ -154,7 +162,7 @@ ricarica"): Impostazioni → **Opzioni sviluppatore → Configurazione USB prede
 di file/Android Auto**. Le Opzioni sviluppatore compaiono toccando 7 volte **Numero build** in
 Impostazioni → **Info sul telefono → Informazioni sul software**.
 
-### 6. Installa Sync-Train e copia gli allenamenti
+### 6. Installa Sync-Train e collega Samsung Health
 
 Dal telefono apri l'[ultima release di Sync-Train](https://github.com/luke24-git/Sync-Train/releases/latest),
 scarica **Sync-Train.apk** e aprilo. Android chiede di consentire l'installazione da quella fonte:
@@ -164,20 +172,17 @@ Se Android dice **App non installata**, il file si è scaricato male (succede se
 la release viene aggiornata): cancellalo da Download con l'app **File**, aspetta qualche minuto e
 riscaricalo. Se hai già Sync-Train non disinstallarla: la nuova versione si installa sopra.
 
-Apri Sync-Train e completa i tre riquadri in ordine; il numero di ognuno diventa una ✓ verde.
+Apri Sync-Train e completa i primi due riquadri; il numero di ognuno diventa una ✓ verde.
 
 1. **Consenti l'accesso** → **Consenti** → attiva **Consenti tutto** → **Consenti**. Così
    Sync-Train può scrivere in Health Connect.
 2. **Collega Samsung Health** → **Apri l'impostazione**. Si apre Health Connect sulla pagina di
    **Samsung Health** (in alto c'è il suo logo, non quello di Sync-Train): attiva **Consenti tutto**
    (deve essere acceso almeno **Esercizio fisico**) e torna indietro.
-3. **Copia i file** → **Cartella** (si apre la memoria del telefono, con il suo nome in alto) →
-   **Download → Allenamenti Zepp** → **Usa questa cartella** → **Consenti**. L'app mostra quanti
-   allenamenti ha trovato: premi **Copia in Samsung Health** e aspetta il messaggio verde
-   ("Copiati … allenamenti in Health Connect").
 
-A questo punto Samsung Health vede solo gli allenamenti dell'ultimo mese circa: il passo 7 gli fa
-vedere anche gli altri.
+**Non copiare ancora gli allenamenti.** Samsung Health permette di aggiungere solo gli allenamenti
+fino a un mese circa prima del giorno in cui gli hai dato i permessi: se copi adesso, vede solo
+quelli recenti. Prima fai il trucco della data (passo 7), poi copi (passo 8).
 
 ### 7. Il trucco della data per gli allenamenti vecchi
 
@@ -188,10 +193,10 @@ cui gli hai dato i permessi. Lo vedi in fondo alla pagina di Samsung Health in H
 
 Per i dati più vecchi un'app deve chiedere il permesso **"Accesso ai dati passati"**, e Samsung
 Health (provato con la versione 7.1.4) non lo chiede. Però Health Connect calcola quella data
-dall'**orologio del telefono** nel momento in cui concedi i permessi. Quindi: porti indietro la
-data del telefono al giorno del **primo allenamento** (quello del passo 4), ridai i permessi a
-Samsung Health, rimetti la data giusta e ricopi gli allenamenti. Health Connect toglie altri 30
-giorni, quindi il primo allenamento è coperto.
+dall'**orologio del telefono** nel momento in cui concedi i permessi. Quindi porti indietro la data
+del telefono al giorno del **primo allenamento** (quello del passo 4), ridai i permessi a Samsung
+Health e rimetti la data giusta. Health Connect toglie altri 30 giorni, quindi anche il primo
+allenamento è coperto.
 
 Dal telefono:
 
@@ -206,8 +211,6 @@ Dal telefono:
    di quella che hai impostato (con `2024-01-12`: 13 dicembre 2023) e resta anche con la data
    giusta. Se c'è ancora quella vecchia, al punto 3 non hai spento e riacceso "Consenti tutto"
    mentre la data era indietro.
-6. In Sync-Train, riquadro 3: scegli di nuovo la cartella e premi **Copia in Samsung Health**. Gli
-   allenamenti vengono riscritti, così Samsung Health li legge come nuovi.
 
 Mentre la data è sbagliata alcune app (banca, notifiche) possono lamentarsi: tornano a posto appena
 la data è di nuovo automatica.
@@ -252,14 +255,20 @@ comunque toccati sul telefono, perché Health Connect non accetta tocchi simulat
    adb shell date
    ```
 
-7. Sul telefono fai i punti 5 e 6 di sopra: controlla la data in Health Connect e ricopia con
-   Sync-Train.
+7. Sul telefono fai il punto 5 di sopra: controlla la data in Health Connect.
 
-Provato da zero il 9 dicembre 2026 su un Galaxy A54 con Samsung Health 7.1.4: prima del trucco
-Samsung Health mostrava solo le 9 sessioni dell'ultimo mese; dopo, in meno di 3 minuti, tutti i 199
-allenamenti di tre anni (95 nel 2024, 56 nel 2025, 48 nel 2026), come i file.
+Provato il 9 dicembre 2026 su un Galaxy A54 con Samsung Health 7.1.4: senza il trucco Samsung
+Health mostrava solo le 9 sessioni dell'ultimo mese; con il trucco, tutti i 199 allenamenti di tre
+anni (95 nel 2024, 56 nel 2025, 48 nel 2026), come i file.
 
-### 8. Controlla in Samsung Health
+### 8. Copia gli allenamenti
+
+In Sync-Train, riquadro 3 **Copia i file** → **Cartella** (si apre la memoria del telefono, con il
+suo nome in alto) → **Download → Allenamenti Zepp** → **Usa questa cartella** → **Consenti**. L'app
+mostra quanti allenamenti ha trovato: premi **Copia in Samsung Health** e aspetta il messaggio
+verde ("Copiati … allenamenti in Health Connect").
+
+### 9. Controlla in Samsung Health
 
 Apri Samsung Health → tocca il riquadro **Esercizio** ("Allenamenti settimana") → scheda **Mesi**.
 Per cambiare anno tocca l'anno in alto, gira la rotella e premi **Fatto**. Le **Sessioni** di ogni
@@ -291,7 +300,7 @@ Start-Process "$HOME\Desktop\ZeppBridge\ZeppBridge.exe"
 
 # 4. Crea i file .fit (annota la data del primo allenamento che scrive alla fine)
 node "$HOME\Desktop\ZeppBridge\esporta-da-zeppbridge.mjs" "$HOME\Desktop\ZeppBridge\data" "$HOME\Desktop\Allenamenti Zepp"
-# → passi 5 e 6: copia la cartella sul telefono, installa Sync-Train, copia gli allenamenti
+# → passi 5 e 6: copia la cartella sul telefono, installa Sync-Train e dagli i permessi (non copiare ancora)
 
 # 7. Trucco della data dal PC (solo se non lo fai dal telefono)
 winget install Google.PlatformTools
@@ -305,9 +314,9 @@ adb shell date
 # → sul telefono: spegni e riaccendi "Consenti tutto" nella pagina di Samsung Health in Health Connect
 adb shell settings put global auto_time 1
 adb shell date
-# → in Sync-Train ricopia la cartella
+# → passo 8: in Sync-Train copia gli allenamenti
 
-# 8. Conta i file .fit per anno, da confrontare con Samsung Health
+# 9. Conta i file .fit per anno, da confrontare con Samsung Health
 Get-ChildItem "$HOME\Desktop\Allenamenti Zepp\*.fit" | Group-Object { $_.Name.Substring(0,4) } | Select-Object Name, Count
 
 # Alla fine, se vuoi: scollega ZeppBridge dall'account Zepp
@@ -320,9 +329,9 @@ Remove-Item "$HOME\Desktop\ZeppBridge\data\official.json"
 ## Dopo: allenamenti nuovi e pulizia
 
 **Allenamenti nuovi.** Apri ZeppBridge e aggiorna i dati, poi rifai i passi
-[4](#4-crea-i-file-fit), [5](#5-copia-la-cartella-sul-telefono) e il riquadro 3 del
-[passo 6](#6-installa-sync-train-e-copia-gli-allenamenti). Quelli già copiati non vengono doppiati e
-il trucco della data non va rifatto.
+[4](#4-crea-i-file-fit), [5](#5-copia-la-cartella-sul-telefono) e
+[8](#8-copia-gli-allenamenti). Quelli già copiati non vengono doppiati e il trucco della data non
+va rifatto.
 
 **Sul telefono.**
 
@@ -354,12 +363,11 @@ I dati già scaricati restano nella cartella `ZeppBridge` finché non la cancell
 Sync-Train legge i file di allenamento sul telefono Android e li scrive in **Health Connect**, da cui
 Samsung Health li prende. Legge:
 
-- **file di singoli allenamenti**: **.fit**, **.gpx**, **.tcx** (anche compressi **.gz**), con sport,
-  orari, durata, distanza, calorie e, se il file li contiene, **percorso GPS**, **battito** e
-  dislivello;
+- **file di singoli allenamenti**: **.fit**, **.gpx**, **.tcx** (anche compressi **.gz**), da
+  qualsiasi provenienza, con sport, orari, durata, distanza, calorie e, se il file li contiene,
+  **percorso GPS**, **battito** e dislivello;
 - lo **zip con tutti i dati di Zepp** (protetto da password), che però ha solo il riepilogo di ogni
-  allenamento, senza GPS né battito;
-- l'esportazione di **Salute** di Apple.
+  allenamento, senza GPS né battito.
 
 Nel riquadro 3, **Cartella** legge tutti i file di una cartella (una sottocartella, non Download
 intera); **File** legge solo quelli che scegli, o lo zip di Zepp. Lo zip si chiede dall'app Zepp:
